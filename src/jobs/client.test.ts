@@ -58,7 +58,7 @@ describe('searching', () => {
     expect(asked[0].init).toMatchObject({ method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: cancel.signal });
     expect(JSON.parse(asked[0].init!.body as string)).toEqual({
       query: { role: 'pilot', location: 'Austin, TX' },
-      settings: { boards: DEFAULT_BOARDS, companies: [], industries: [], allowScraping: false },
+      settings: { boards: DEFAULT_BOARDS, companies: [], industries: [] },
     });
   });
 
@@ -98,17 +98,17 @@ describe('the full description of a posting', () => {
 
   it("fails with the server's own words, or with its status when it gave none", async () => {
     const { fetchJobDetail } = await load();
-    server(() => Response.json({ error: 'LinkedIn route is disabled on this server' }, { status: 500 }));
-    await expect(fetchJobDetail('linkedin:1', 'http://localhost:8787')).rejects.toThrow('LinkedIn route is disabled on this server');
+    server(() => Response.json({ error: 'Unknown Workday tenant acme' }, { status: 500 }));
+    await expect(fetchJobDetail('workday:acme:/job/1', 'http://localhost:8787')).rejects.toThrow('Unknown Workday tenant acme');
     server(() => new Response('', { status: 404 }));
-    await expect(fetchJobDetail('linkedin:1', 'http://localhost:8787')).rejects.toThrow('Server answered 404');
+    await expect(fetchJobDetail('workday:acme:/job/1', 'http://localhost:8787')).rejects.toThrow('Server answered 404');
   });
 });
 
 describe('asking a search server what it can do', () => {
   it('returns what the server says about itself', async () => {
     const { fetchHealth } = await load();
-    const health = { ok: true, sources: { googleJobs: null, usajobs: false, linkedinGuest: false, playwright: false } };
+    const health = { ok: true, sources: { googleJobs: null, usajobs: false } };
     const asked = server(() => Response.json(health));
     expect(await fetchHealth('http://localhost:8787/')).toEqual(health);
     expect(asked[0].url).toBe('http://localhost:8787/api/health');

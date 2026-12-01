@@ -9,7 +9,6 @@ import './env';
 import { fileURLToPath } from 'node:url';
 import { allowedOrigins, createApp } from './app';
 import { readApplicationsConfig, startApplications } from './applications/index';
-import { closeBrowser, indeedBrowser } from './indeed';
 import { describePlan, listen, listenPlan } from './listen';
 import { loadApp } from './static';
 import { buildPipeline } from './tiers';
@@ -59,7 +58,7 @@ function serveApp() {
 }
 
 try {
-  await listen(createApp({ env, fetch: fetcher, accounts, applications, builtApp, extra: { 'indeed-browser': indeedBrowser } }), plan, PORT);
+  await listen(createApp({ env, fetch: fetcher, accounts, applications, builtApp }), plan, PORT);
 } catch (e) {
   const code = (e as NodeJS.ErrnoException).code;
   if (code === 'EADDRINUSE') console.error(`Port ${PORT} is in use. The server may be running already: look for another window of this app, or set PORT to another number.`);
@@ -79,7 +78,6 @@ if (!allowedOrigins(env).length) console.warn('ALLOWED_ORIGINS is not set: accep
 
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, async () => {
-    await closeBrowser().catch(() => {});
     await pipeline.close();
     await accounts?.close().catch(() => {});
     process.exit(0);

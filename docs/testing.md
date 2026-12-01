@@ -287,8 +287,8 @@ The run builds its own copy of the app into a temporary folder (`test/e2e/build.
 - **A covered line is not a tested line.** Coverage shows what no test runs. It cannot show that a test checks the
   right thing. The property tests and the checks in [Writing a test](#writing-a-test) are for that.
 - **Left out of the count**, each with its reason in `vitest.config.ts`: files that are only wiring or types;
-  files that are tested as separate processes, where the report cannot see them; the tools run by hand against
-  live sites; and the old Indeed route.
+  files that are tested as separate processes, where the report cannot see them; and the tools run by hand
+  against live sites.
 
 ## CI
 
@@ -311,7 +311,6 @@ A green run does not cover these. Each one is a known gap, not an oversight:
 - **Hand-written cassettes.** They match what the adapter expects, which is not proof of what the service sends.
 - **The browser tier driving a real browser** (`playwrightLoader` in `server/src/browser.ts`). Its logic is tested
   with a stand-in page loader.
-- **The old Indeed route** (`server/src/indeed.ts`). Only its page parser is tested.
 - **The tools run by hand:** `server/src/smoke.ts`, `server/src/check-catalog.ts`, and the command-line part of
   the recorder.
 - **The Google for Jobs and USAJOBS sources against the real services.** They need keys, and a key lives only in

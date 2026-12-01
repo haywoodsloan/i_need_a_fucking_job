@@ -9,14 +9,11 @@ import { amazon, ashby, greenhouse, lever, smartrecruiters, workday } from './ad
 import { BlockedError, type Adapter } from './adapters/common';
 import { remoteok, remotive, usajobs } from './adapters/feeds';
 import { jsearchOpenWebNinja, jsearchRapidApi, serpapi } from './adapters/googleJobs';
-import { linkedinGuest } from './adapters/linkedin';
 import type { AdapterContext, JobPosting, JobQuery, SearchResponse, SearchSettings, SourceStatus } from './types';
 
 export interface AggregateOptions {
   /** 'server' may use keyed/CORS-less sources; 'browser' only browser-safe ones. */
   runtime: 'server' | 'browser';
-  /** Server-only extra adapters (e.g. the Playwright Indeed adapter). */
-  extra?: Record<string, Adapter>;
   /** Server-only: resolve a free-typed company to an ATS board. */
   discover?: (name: string) => Promise<Pick<CompanyDef, 'platform' | 'board' | 'workday'> | undefined>;
   timeoutMs?: number;
@@ -107,18 +104,10 @@ export function planSearch(q: JobQuery, s: SearchSettings, ctx: AdapterContext, 
     tasks.push({ sourceId: 'remoteok', label: 'Remote OK', run: () => remoteok.search(q, ctx), skipped: onServer ? undefined : 'runs on the backend' });
   }
 
-  // 3. Scraping routes, only when the user and the server both allow them.
-  if (s.allowScraping && onServer) {
-    if (boards.has('linkedin')) {
-      tasks.push({ sourceId: 'linkedin-guest', label: linkedinGuest.label, run: () => linkedinGuest.search(q, ctx), skipped: missing(linkedinGuest, ctx) });
-    }
-    const indeed = o.extra?.['indeed-browser'];
-    if (boards.has('indeed') && indeed) {
-      tasks.push({ sourceId: indeed.id, label: indeed.label, run: () => indeed.search(q, ctx), skipped: missing(indeed, ctx) });
-    }
-  }
+  // LinkedIn and Indeed are not read from their own pages. Their listings come through Google for Jobs, above
+  // (docs/decisions/0023-linkedin-and-indeed-are-not-read-directly.md).
 
-  // 4. Experimental: specific companies and whole industries.
+  // 3. Experimental: specific companies and whole industries.
   const companyIds = new Set(s.companies.filter((id) => !isCustomCompany(id)));
   for (const ind of s.industries) COMPANIES.filter((c) => c.industries.includes(ind)).forEach((c) => companyIds.add(c.id));
   for (const id of companyIds) {

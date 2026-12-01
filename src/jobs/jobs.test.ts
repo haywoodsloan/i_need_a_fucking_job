@@ -18,8 +18,6 @@ import {
 import { matchesQuery, parsePlace } from './adapters/common';
 import { normalizeRemoteOk, normalizeUsajobs } from './adapters/feeds';
 import { jsearchUrl, normalizeJSearch, normalizeSerp, parseSalaryText, relativeToIso } from './adapters/googleJobs';
-import { parseIndeedPage, readJsonObject } from './adapters/indeed';
-import { linkedinGuest, linkedinSearchUrl, parseLinkedinCards, parseLinkedinDetail } from './adapters/linkedin';
 import { boardsForPublisher } from './boards';
 import { COMPANIES, searchCatalog, slugCandidates } from './catalog';
 import type { FetchLike, JobPosting } from './types';
@@ -300,101 +298,6 @@ describe('feeds', () => {
   });
 });
 
-describe('LinkedIn guest pages', () => {
-  const html = `
-<li>
-  <div class="base-card base-search-card job-search-card" data-entity-urn="urn:li:jobPosting:3912345678">
-    <a class="base-card__full-link" href="https://www.linkedin.com/jobs/view/x-3912345678?position=1"><span class="sr-only">Senior Engineer</span></a>
-    <div class="search-entity-media"><img data-delayed-url="https://media.licdn.com/logo.png?a=1&amp;b=2" alt="Acme"></div>
-    <div class="base-search-card__info">
-      <h3 class="base-search-card__title">
-            Senior Engineer
-          </h3>
-      <h4 class="base-search-card__subtitle"><a class="hidden-nested-link" href="https://www.linkedin.com/company/acme">Acme &amp; Co</a></h4>
-      <div class="base-search-card__metadata">
-        <span class="job-search-card__location">Austin, TX</span>
-        <span class="job-search-card__salary-info">$150,000.00 - $180,000.00</span>
-        <time class="job-search-card__listdate" datetime="2026-11-12">4 days ago</time>
-      </div>
-    </div>
-  </div>
-</li>
-<li><div class="base-card">ad slot without a job</div></li>`;
-
-  it('parses result cards', () => {
-    const jobs = parseLinkedinCards(html);
-    expect(jobs).toHaveLength(1);
-    expect(jobs[0]).toMatchObject({
-      id: 'linkedin:3912345678',
-      title: 'Senior Engineer',
-      company: 'Acme & Co',
-      location: 'Austin, TX',
-      companyLogo: 'https://media.licdn.com/logo.png?a=1&b=2',
-      salary: { min: 150000, max: 180000 },
-      descriptionPartial: true,
-    });
-  });
-
-  it('parses the detail page', () => {
-    const d = parseLinkedinDetail(`<div class="show-more-less-html__markup relative">
-      <p>We build <strong>rockets</strong>.</p></div>
-      <li class="description__job-criteria-item"><h3 class="description__job-criteria-subheader">Employment type</h3>
-      <span class="description__job-criteria-text description__job-criteria-text--criteria">Full-time</span></li>`);
-    expect(d.descriptionText).toBe('We build rockets.');
-    expect(d.employmentType).toBe('Full-time');
-  });
-
-  it('maps filters onto LinkedIn query params', () => {
-    const u = new URL(linkedinSearchUrl({ role: 'pm', location: 'Denver, CO', distanceMiles: 50, workplace: ['remote', 'hybrid'], postedWithinDays: 1 }));
-    expect(u.searchParams.get('f_WT')).toBe('2,3');
-    expect(u.searchParams.get('f_TPR')).toBe('r86400');
-    expect(u.searchParams.get('distance')).toBe('50');
-  });
-
-  const card = (id: number) => `<li><div data-entity-urn="urn:li:jobPosting:${id}"><h3 class="base-search-card__title">Engineer ${id}</h3><h4 class="base-search-card__subtitle">Acme</h4></div></li>`;
-
-  it('walks the 10-per-page results without posing as a browser', async () => {
-    const starts: string[] = [];
-    const fetch: FetchLike = async (url, init) => {
-      const start = new URL(url).searchParams.get('start')!;
-      starts.push(start);
-      expect((init!.headers as Record<string, string>)['User-Agent']).not.toMatch(/Mozilla|Chrome/);
-      // The third page is short, and repeats one card from the second.
-      const ids = start === '20' ? [19, 20, 21, 22] : Array.from({ length: 10 }, (_, i) => +start + i);
-      return new Response(ids.map(card).join(''));
-    };
-    const jobs = await linkedinGuest.search({ role: 'engineer' }, { fetch, env: {} });
-    expect(starts).toEqual(['0', '10', '20']);
-    expect(jobs).toHaveLength(23);
-  });
-
-  it('reports being turned away instead of retrying around it', async () => {
-    const limited: FetchLike = async () => new Response('', { status: 429 });
-    await expect(linkedinGuest.search({ role: 'engineer' }, { fetch: limited, env: {} })).rejects.toThrow(/automated traffic \(429\)/);
-    // LinkedIn's own "request denied" code. A Response can't be built with it, so stand one in.
-    const denied: FetchLike = async () => ({ ok: false, status: 999 }) as Response;
-    await expect(linkedinGuest.search({ role: 'engineer' }, { fetch: denied, env: {} })).rejects.toThrow(/automated traffic \(999\)/);
-  });
-});
-
-describe('Indeed page parsing', () => {
-  it('extracts embedded job cards JSON', () => {
-    const data = {
-      metaData: {
-        mosaicProviderJobCardsModel: {
-          results: [
-            { jobkey: 'k1', displayTitle: 'Nurse "RN"', company: 'Mercy', formattedLocation: 'Remote in Texas', remoteLocation: true, pubDate: 1763000000000, extractedSalary: { min: 80000, max: 95000, type: 'yearly' }, snippet: '<ul><li>Care {for} patients</li></ul>' },
-          ],
-        },
-      },
-    };
-    const html = `<script>window.mosaic.providerData["mosaic-provider-jobcards"]=${JSON.stringify(data)};window.other={};</script>`;
-    const jobs = parseIndeedPage(html);
-    expect(jobs[0]).toMatchObject({ id: 'indeed:k1', title: 'Nurse "RN"', workplace: 'remote', salary: { min: 80000, period: 'year' }, descriptionText: '• Care {for} patients' });
-    expect(readJsonObject('x={"a":"}"}', 0)).toBe('{"a":"}"}');
-  });
-});
-
 describe('catalog', () => {
   it('finds companies by name, alias and industry', () => {
     expect(searchCatalog('FAA')[0].id).toBe('faa');
@@ -448,7 +351,7 @@ describe('aggregate', () => {
     };
     const res = await aggregate(
       { role: 'software engineer' },
-      { boards: ['linkedin', 'usajobs'], companies: ['airbnb', 'custom:Duolingo'], industries: [], allowScraping: false },
+      { boards: ['linkedin', 'usajobs'], companies: ['airbnb', 'custom:Duolingo'], industries: [] },
       { fetch, env: { OPENWEBNINJA_API_KEY: 'k' } },
       { runtime: 'server', discover: async () => undefined },
     );
@@ -463,7 +366,7 @@ describe('aggregate', () => {
   it('in the browser, runs only browser-safe sources', async () => {
     const res = await aggregate(
       { role: 'engineer' },
-      { boards: ['linkedin'], companies: ['boeing'], industries: [], allowScraping: true },
+      { boards: ['linkedin'], companies: ['boeing'], industries: [] },
       { fetch: async () => Response.json({}), env: {} },
       { runtime: 'browser' },
     );

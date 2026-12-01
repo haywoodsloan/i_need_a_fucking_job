@@ -58,20 +58,12 @@ describe('the full description of a posting', () => {
     expect(await jobDetail(`workday:${tenant}:/job/x`, ctx)).toEqual({ descriptionHtml: '', descriptionText: '', employmentType: undefined });
   });
 
-  it('comes from LinkedIn only on a server that has that route switched on', async () => {
-    const page = '<div class="show-more-less-html__markup"><p>We build <strong>rockets</strong>.</p></div>';
-    const on = context(() => new Response(page), { ENABLE_LINKEDIN_GUEST: '1' });
-    expect(await jobDetail('linkedin:4100000001', on.ctx)).toMatchObject({ descriptionText: 'We build rockets.' });
-    expect(on.asked[0].url).toBe('https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/4100000001');
-
-    const off = context(unreachable);
-    await expect(jobDetail('linkedin:4100000001', off.ctx)).rejects.toThrow('LinkedIn route is disabled on this server');
-    expect(off.asked).toEqual([]);
-  });
-
-  it('is refused for a source that is switched off, or that has no such route', async () => {
-    const { ctx, asked } = context(unreachable);
-    await expect(jobDetail('indeed:abc123', ctx)).rejects.toThrow('Playwright route is disabled on this server');
+  it('is refused for a source that has no such route, LinkedIn and Indeed among them', async () => {
+    // Their own pages are not read any more (docs/decisions/0023-linkedin-and-indeed-are-not-read-directly.md), also
+    // on a server whose settings still hold the switches that used to turn that on.
+    const { ctx, asked } = context(unreachable, { ENABLE_LINKEDIN_GUEST: '1', ENABLE_PLAYWRIGHT: '1' });
+    await expect(jobDetail('linkedin:4100000001', ctx)).rejects.toThrow('No detail route for linkedin');
+    await expect(jobDetail('indeed:abc123', ctx)).rejects.toThrow('No detail route for indeed');
     await expect(jobDetail('workday:no-such-tenant:/job/x', ctx)).rejects.toThrow('Unknown Workday tenant no-such-tenant');
     await expect(jobDetail('greenhouse:acme:1', ctx)).rejects.toThrow('No detail route for greenhouse');
     await expect(jobDetail('', ctx)).rejects.toThrow('No detail route for ');

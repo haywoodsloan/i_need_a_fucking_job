@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BoardOpts } from '../../src/jobs/adapters/ats';
-import type { JobPosting, SearchResponse, SearchSettings } from '../../src/jobs/types';
+import type { SearchResponse, SearchSettings } from '../../src/jobs/types';
 import { loadCassette, replay, type Cassette, type Replay } from '../helpers/cassette';
 import { startTestServer, type TestServer, type TestServerOptions } from '../helpers/server';
 
@@ -18,7 +18,7 @@ const smartrecruiters = loadCassette('smartrecruiters');
 
 const employer = greenhouse.search.options as BoardOpts;
 const query = greenhouse.search.query;
-const noBoards: SearchSettings = { boards: [], companies: [], industries: [], allowScraping: false };
+const noBoards: SearchSettings = { boards: [], companies: [], industries: [] };
 const remoteBoards: SearchSettings = { ...noBoards, boards: ['remote-boards'] };
 
 let server: TestServer | undefined;
@@ -41,7 +41,7 @@ describe('searching', () => {
       // The typed company is found on Greenhouse. Finding it is tested on its own in test/server/discover.test.ts.
       discover: async (name) => (name === employer.company ? { platform: 'greenhouse', board: employer.board } : undefined),
     });
-    const settings: SearchSettings = { boards: ['linkedin', 'indeed', 'glassdoor', 'company-sites', 'usajobs', 'remote-boards'], companies: [`custom:${employer.company}`], industries: [], allowScraping: false };
+    const settings: SearchSettings = { boards: ['linkedin', 'indeed', 'glassdoor', 'company-sites', 'usajobs', 'remote-boards'], companies: [`custom:${employer.company}`], industries: [] };
 
     const reply = await s.post('/api/search', { query, settings });
 
@@ -193,20 +193,14 @@ describe('searching', () => {
     expect(net.calls.every((c) => /greenhouse|lever|ashby|smartrecruiters/.test(c.url))).toBe(true);
   });
 
-  it('leaves the direct site routes off unless both the search and the server ask for them', async () => {
-    const linkedin = loadCassette('linkedin');
-    const settings: SearchSettings = { ...noBoards, boards: ['linkedin'] };
-    const { s, net } = await start({ cassettes: [linkedin], env: linkedin.search.env });
-    const off = (await s.post('/api/search', { query, settings })).json<SearchResponse>();
-    expect(off.sources.map((x) => x.sourceId)).toEqual(['google-jobs']);
+  it('does not read the pages of LinkedIn or Indeed, also when an older page and older settings still ask for it', async () => {
+    // docs/decisions/0023-linkedin-and-indeed-are-not-read-directly.md. A page saved before the switch was taken
+    // out still sends it, and a server set up before may still have the settings that used to answer it.
+    const { s, net } = await start({ env: { ENABLE_LINKEDIN_GUEST: '1', ENABLE_PLAYWRIGHT: '1' } });
+    const reply = await s.post('/api/search', { query, settings: { ...noBoards, boards: ['linkedin', 'indeed'], allowScraping: true } });
+    expect(reply.status).toBe(200);
+    expect(reply.json<SearchResponse>().sources.map((x) => x.sourceId)).toEqual(['google-jobs']);
     expect(net.calls).toEqual([]);
-
-    const on = (await s.post('/api/search', { query, settings: { ...settings, allowScraping: true } })).json<SearchResponse>();
-    expect(on.sources.map((x) => [x.sourceId, x.ok])).toEqual([
-      ['google-jobs', false],
-      ['linkedin-guest', true],
-    ]);
-    expect(on.jobs.every((j: JobPosting) => j.descriptionPartial)).toBe(true);
   });
 });
 
@@ -260,10 +254,10 @@ describe('what the server refuses', () => {
 
 describe('the other routes', () => {
   it('health says what this server can search', async () => {
-    const { s } = await start({ env: { SERPAPI_KEY: 'k', USAJOBS_API_KEY: 'k', USAJOBS_USER_AGENT: 'someone@example.com', ENABLE_LINKEDIN_GUEST: '1' } });
+    const { s } = await start({ env: { SERPAPI_KEY: 'k', USAJOBS_API_KEY: 'k', USAJOBS_USER_AGENT: 'someone@example.com' } });
     expect((await s.get('/api/health')).json()).toEqual({
       ok: true,
-      sources: { googleJobs: 'Google for Jobs (SerpAPI)', usajobs: true, linkedinGuest: true, playwright: false },
+      sources: { googleJobs: 'Google for Jobs (SerpAPI)', usajobs: true },
       tiers: ['cache', 'http'],
       fetch: { requests: 0, cacheHits: 0, retries: 0, blocked: 0, answeredBy: {}, cacheEntries: 0, cacheMb: 0 },
       accounts: false,
@@ -275,7 +269,7 @@ describe('the other routes', () => {
     const { s } = await start();
     await s.post('/api/search', { query, settings: remoteBoards });
     const health = (await s.get('/api/health')).json<{ sources: object; fetch: object }>();
-    expect(health.sources).toEqual({ googleJobs: null, usajobs: false, linkedinGuest: false, playwright: false });
+    expect(health.sources).toEqual({ googleJobs: null, usajobs: false });
     expect(health.fetch).toMatchObject({ requests: 2, cacheHits: 0, retries: 0, blocked: 0, answeredBy: { http: 2 }, cacheEntries: 2 });
   });
 
@@ -291,11 +285,11 @@ describe('the other routes', () => {
     expect((await s.get('/api/job')).json()).toEqual({ error: 'Missing id' });
   });
 
-  it('keeps a source that is switched off from being reached through a posting id', async () => {
-    const { s, net } = await start();
+  it('has no way to a posting on LinkedIn itself through a posting id', async () => {
+    const { s, net } = await start({ env: { ENABLE_LINKEDIN_GUEST: '1' } });
     const reply = await s.get('/api/job?id=linkedin:4100000001');
     expect(reply.status).toBeGreaterThanOrEqual(400);
-    expect(reply.json()).toEqual({ error: 'LinkedIn route is disabled on this server' });
+    expect(reply.json()).toEqual({ error: 'No detail route for linkedin' });
     expect(net.calls).toEqual([]);
   });
 

@@ -52,8 +52,7 @@ happens during a search, a resume upload, a sign-in and the work on an applicati
 | Google for Jobs API key (JSearch or SerpAPI: [how to get one](docs/job-sources.md#google-for-jobs-the-key-and-what-a-search-costs)) | secret key | `server/` env |
 | USAJOBS API key | secret key | `server/` env |
 | Workday, Amazon Jobs, Remote OK | endpoints don't allow browser (CORS) requests | `server/` |
-| LinkedIn public pages, company auto-discovery | no CORS, needs server-side requests | `server/` |
-| Indeed headless browser | needs a real Chromium process | `server/` (Docker) |
+| Company auto-discovery | no CORS, needs server-side requests | `server/` |
 | Accounts and sign-in | a static host cannot check a password or keep a session | `server/` |
 | The application tracker | a static host keeps no files, and the tracker has no sign-in, so it answers only the computer it runs on | `server/` on your own computer |
 

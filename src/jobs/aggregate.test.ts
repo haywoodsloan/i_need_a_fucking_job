@@ -3,7 +3,7 @@
  * recorded answers, is in test/integration/search-server.test.ts.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BlockedError, type Adapter } from './adapters/common';
+import { BlockedError } from './adapters/common';
 import { aggregate, dedupeKey, googleJobsAdapter, mergeJobs, planSearch } from './aggregate';
 import { COMPANIES } from './catalog';
 import type { AdapterContext, FetchLike, JobPosting, SearchSettings } from './types';
@@ -13,7 +13,7 @@ afterEach(() => {
 });
 
 const job = (over: Partial<JobPosting> = {}): JobPosting => ({ id: 'x:1', title: 'Engineer', company: 'Acme', location: 'Austin, TX', listings: [], ...over });
-const settings = (over: Partial<SearchSettings> = {}): SearchSettings => ({ boards: [], companies: [], industries: [], allowScraping: false, ...over });
+const settings = (over: Partial<SearchSettings> = {}): SearchSettings => ({ boards: [], companies: [], industries: [], ...over });
 const offline: FetchLike = async () => {
   throw new Error('no request was expected');
 };
@@ -116,23 +116,14 @@ describe('choosing the sources for a search', () => {
     expect(plan({})).toEqual([]);
   });
 
-  it('adds the page-reading routes only when the search and the server both allow them', () => {
-    const indeed: Adapter = { id: 'indeed-browser', label: 'Indeed (browser)', requires: ['ENABLE_PLAYWRIGHT'], search: async () => [] };
-    const boards = ['linkedin', 'indeed'];
-    const env = { JSEARCH_API_KEY: 'k' };
-    const extra = { 'indeed-browser': indeed };
+  it('reads LinkedIn and Indeed through Google for Jobs only, also for a caller that still sends the old switch', () => {
+    // The switch and the two routes behind it are gone (docs/decisions/0023-linkedin-and-indeed-are-not-read-directly.md).
+    // A page that was saved before, and a server that still has the old settings, must not bring them back.
+    const old = { boards: ['linkedin', 'indeed'], allowScraping: true } as Partial<SearchSettings>;
+    const env = { JSEARCH_API_KEY: 'k', ENABLE_LINKEDIN_GUEST: '1', ENABLE_PLAYWRIGHT: '1' };
 
-    expect(plan({ boards, allowScraping: false }, env, { runtime: 'server', extra })).toEqual([['google-jobs', 'runs']]);
-    expect(plan({ boards, allowScraping: true }, env, { runtime: 'server', extra })).toEqual([
-      ['google-jobs', 'runs'],
-      ['linkedin-guest', 'needs ENABLE_LINKEDIN_GUEST on the server'],
-      ['indeed-browser', 'needs ENABLE_PLAYWRIGHT on the server'],
-    ]);
-    expect(plan({ boards, allowScraping: true }, { ...env, ENABLE_LINKEDIN_GUEST: '1' }, { runtime: 'server' })).toEqual([
-      ['google-jobs', 'runs'],
-      ['linkedin-guest', 'runs'],
-    ]);
-    expect(plan({ boards, allowScraping: true }, env, { runtime: 'browser', extra })).toEqual([['google-jobs', 'runs on the backend']]);
+    expect(plan(old, env)).toEqual([['google-jobs', 'runs']]);
+    expect(plan(old, env, { runtime: 'browser' })).toEqual([['google-jobs', 'runs on the backend']]);
   });
 
   it('searches a company once, whether it was picked by name, by industry or both', () => {

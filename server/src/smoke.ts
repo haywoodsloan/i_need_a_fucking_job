@@ -11,7 +11,6 @@ import { aggregate, planSearch } from '../../src/jobs/aggregate';
 import { BOARDS } from '../../src/jobs/boards';
 import type { SearchSettings, SourceStatus } from '../../src/jobs/types';
 import { makeDiscover } from './discover';
-import { closeBrowser, indeedBrowser } from './indeed';
 import { buildPipeline } from './tiers';
 
 const [role = 'software engineer', location = 'Austin, TX'] = process.argv.slice(2);
@@ -25,10 +24,9 @@ const settings: SearchSettings = {
   boards: BOARDS.map((b) => b.id),
   companies: ['airbnb', 'palantir', 'openai', 'servicenow', 'visa', 'boeing', 'amazon', 'faa', 'microsoft', 'custom:Duolingo'],
   industries: [],
-  allowScraping: true,
 };
 const ctx = { fetch, env };
-const opts = { runtime: 'server' as const, extra: { 'indeed-browser': indeedBrowser }, discover: makeDiscover(fetch), timeoutMs: 45_000 };
+const opts = { runtime: 'server' as const, discover: makeDiscover(fetch), timeoutMs: 45_000 };
 
 console.log(`Searching "${role}"${location ? ` near ${location}` : ''}...\n`);
 const res = await aggregate({ role, location, distanceMiles: 25 }, settings, ctx, opts);
@@ -69,6 +67,5 @@ const answered = Object.entries(net.answeredBy).map(([tier, n]) => `${tier} ${n}
 console.log(`Fetch tiers: ${fetch.tiers.join(' → ')}. Answered by: ${[`cache ${net.cacheHits}`, ...answered].join(', ')}. ${net.requests} requests sent, ${net.retries} retried.`);
 console.log(`\n${res.jobs.length} unique jobs. First 10:`);
 for (const j of res.jobs.slice(0, 10)) console.log(`- ${j.title} · ${j.company} · ${j.location ?? ''} · via ${j.listings.map((l) => l.via).join(', ')}`);
-await closeBrowser().catch(() => {});
 await pipeline.close();
 if (tally('FAIL')) process.exitCode = 1;

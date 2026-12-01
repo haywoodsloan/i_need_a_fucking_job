@@ -59,7 +59,7 @@ export interface FetcherOptions {
   retries?: number;
   timeoutMs?: number;
   pace?: Pace;
-  /** Per-site overrides, keyed by the last two labels of the hostname ("linkedin.com"). */
+  /** Per-site overrides, keyed by the last two labels of the hostname ("greenhouse.io"). */
   paceFor?: Record<string, Partial<Pace>>;
   /** Tiers tried, in order, after plain HTTP could not answer. */
   tiers?: FetchTier[];
@@ -83,8 +83,8 @@ export interface FetcherStats {
 export type Fetcher = FetchLike & { stats(): FetcherStats; tiers: string[] };
 
 const DEFAULT_PACE: Pace = { concurrency: 6, gapMs: 50 };
-/** LinkedIn's public pages are the one source that is a website, not an API: go one request at a time. */
-const DEFAULT_PACE_FOR: Record<string, Partial<Pace>> = { 'linkedin.com': { concurrency: 1, gapMs: 800 } };
+/** Sites that need a gentler pace than the rest. None does today: every source left is an API or a feed. */
+const DEFAULT_PACE_FOR: Record<string, Partial<Pace>> = {};
 const RETRY_STATUS = new Set([502, 503, 504]);
 const MAX_RETRY_AFTER_MS = 5000;
 /** Text found on bot-check pages that are served with an error status. */

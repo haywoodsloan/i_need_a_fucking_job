@@ -32,6 +32,7 @@ Questions that are still open are not here. They are in [status.md](../status.md
 | [0020](0020-applications-are-kept-by-the-server-on-its-own-computer.md) | Applications are kept by the server, on its own computer | 2026-11-24 | Sloan and Claude |
 | [0021](0021-an-answer-is-marked-with-who-wrote-it.md) | An answer is marked with who wrote it | 2026-11-24 | Sloan and Claude |
 | [0022](0022-the-server-answers-its-own-computer-unless-told-otherwise.md) | The server answers its own computer, unless told otherwise | 2026-11-24 | Claude |
+| [0023](0023-linkedin-and-indeed-are-not-read-directly.md) | LinkedIn and Indeed are not read directly | 2026-12-01 | Sloan and Claude |
 
 Dates are UTC. Every record so far has the status Accepted.
 

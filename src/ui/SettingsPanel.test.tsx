@@ -9,11 +9,11 @@ import type { ClientSettings } from '../jobs/client';
 import { fakeServer, held, type Route } from '../testing/fakeServer';
 import { SettingsPanel } from './SettingsPanel';
 
-const START: ClientSettings = { boards: DEFAULT_BOARDS, companies: [], industries: [], allowScraping: false, apiUrl: '' };
+const START: ClientSettings = { boards: DEFAULT_BOARDS, companies: [], industries: [], apiUrl: '' };
 const SERVER = 'https://search.example.test';
 
-/** The four parts of the panel. Each folds away under a heading, and only the job boards start unfolded. */
-type Part = 'Job boards' | 'Companies and industries' | 'Direct site access' | 'Search server';
+/** The three parts of the panel. Each folds away under a heading, and only the job boards start unfolded. */
+type Part = 'Job boards' | 'Companies and industries' | 'Search server';
 
 /** The heading of a part. Its name ends with what is chosen inside, and pressing it unfolds or folds the part. */
 const heading = (part: Part) => screen.getByRole('button', { name: new RegExp(`^${part}`) });
@@ -39,13 +39,12 @@ async function open(initial: Partial<ClientSettings> = {}, routes: Record<string
 
 describe('the parts of the panel', () => {
   it('shows the job boards, and keeps the rest folded under headings that say what is chosen inside', async () => {
-    await open({ boards: ['linkedin', 'dice'], companies: ['boeing', 'custom:Acme Robotics'], industries: ['Aerospace & Aviation'], allowScraping: true });
+    await open({ boards: ['linkedin', 'dice'], companies: ['boeing', 'custom:Acme Robotics'], industries: ['Aerospace & Aviation'] });
 
     const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => within(h).getByRole('button'));
-    expect(headings.map((h) => h.getAttribute('aria-expanded'))).toEqual(['true', 'false', 'false', 'false']);
+    expect(headings.map((h) => h.getAttribute('aria-expanded'))).toEqual(['true', 'false', 'false']);
     expect(heading('Job boards')).toHaveAccessibleName(`Job boards 2 of ${BOARDS.length} selected`);
     expect(heading('Companies and industries')).toHaveAccessibleName('Companies and industries Experimental 2 companies, 1 industry');
-    expect(heading('Direct site access')).toHaveAccessibleName('Direct site access Experimental On');
     expect(heading('Search server')).toHaveAccessibleName('Search server Not set. Most job boards are unavailable.');
 
     // What is folded is not on the page at all, so the panel is as short as what is open.
@@ -58,7 +57,6 @@ describe('the parts of the panel', () => {
     await open({ boards: [] });
     expect(heading('Job boards')).toHaveAccessibleName(`Job boards 0 of ${BOARDS.length} selected`);
     expect(heading('Companies and industries')).toHaveAccessibleName('Companies and industries Experimental None chosen');
-    expect(heading('Direct site access')).toHaveAccessibleName('Direct site access Experimental Off');
   });
 
   it('counts one of a thing as one, and leaves out the kind that has none', async () => {
@@ -82,15 +80,15 @@ describe('the parts of the panel', () => {
 
   it('unfolds a part from its heading, and folds it again', async () => {
     const { user } = await open();
-    const access = () => screen.queryByRole('checkbox', { name: 'Also read LinkedIn and Indeed directly' });
-    expect(access()).not.toBeInTheDocument();
+    const companies = () => screen.queryByRole('combobox', { name: 'Add a company' });
+    expect(companies()).not.toBeInTheDocument();
 
-    await user.click(heading('Direct site access'));
-    expect(heading('Direct site access')).toHaveAttribute('aria-expanded', 'true');
-    expect(access()).toBeInTheDocument();
+    await user.click(heading('Companies and industries'));
+    expect(heading('Companies and industries')).toHaveAttribute('aria-expanded', 'true');
+    expect(companies()).toBeInTheDocument();
 
-    await user.click(heading('Direct site access'));
-    expect(access()).not.toBeInTheDocument();
+    await user.click(heading('Companies and industries'));
+    expect(companies()).not.toBeInTheDocument();
 
     await user.click(heading('Job boards'));
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
@@ -111,11 +109,11 @@ describe('the parts of the panel', () => {
   it('has nothing to choose that is a switch to press in and out, with every part unfolded', async () => {
     // Sloan asked for this (docs/decisions/0018-search-options-are-fields-and-lists-not-pills.md).
     const { user } = await open({ companies: ['boeing', 'custom:Acme Robotics'], industries: ['Defense'] });
-    for (const part of ['Companies and industries', 'Direct site access', 'Search server'] as const) await user.click(heading(part));
+    for (const part of ['Companies and industries', 'Search server'] as const) await user.click(heading(part));
 
     expect(document.querySelector('[aria-pressed]')).toBeNull();
     // Every choice is a tick in a list. The only buttons are the headings, and the ones that remove, save and close.
-    expect(screen.getAllByRole('checkbox')).toHaveLength(BOARDS.length + INDUSTRIES.length + 1);
+    expect(screen.getAllByRole('checkbox')).toHaveLength(BOARDS.length + INDUSTRIES.length);
     const buttons = screen.getAllByRole('button').filter((b) => !b.hasAttribute('aria-expanded'));
     expect(buttons.map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Close settings', 'Remove Boeing', 'Remove Acme Robotics', 'Save']);
   });
@@ -236,7 +234,7 @@ describe('choosing companies', () => {
   });
 });
 
-describe('choosing industries and direct site access', () => {
+describe('choosing industries', () => {
   it('lists every industry, and includes one when it is ticked', async () => {
     const { user, current } = await open({}, {}, 'Companies and industries');
     const industries = within(screen.getByRole('group', { name: 'Industries' }));
@@ -251,79 +249,23 @@ describe('choosing industries and direct site access', () => {
     await user.click(aviation);
     expect(current().industries).toEqual([]);
   });
-
-  it('leaves direct site access off until it is asked for', async () => {
-    const { user, current } = await open({}, {}, 'Direct site access');
-    const toggle = screen.getByRole('checkbox', { name: 'Also read LinkedIn and Indeed directly' });
-    expect(toggle).not.toBeChecked();
-
-    await user.click(toggle);
-    expect(current().allowScraping).toBe(true);
-    expect(heading('Direct site access')).toHaveAccessibleName('Direct site access Experimental On');
-  });
 });
 
-describe('explaining direct site access', () => {
-  // Sloan asked for this: "the description of the direct site access needs to be better explained".
-  const health = (sources: object) => ({ ok: true, sources: { googleJobs: null, usajobs: false, linkedinGuest: false, playwright: false, ...sources } });
-  /** Everything the unfolded part says, as one run of text. */
-  const said = () => heading('Direct site access').closest('section')!.textContent!.replace(/\s+/g, ' ');
+describe('reading LinkedIn and Indeed from their own pages', () => {
+  // Sloan had it taken out (docs/decisions/0023-linkedin-and-indeed-are-not-read-directly.md).
+  it('is not offered any more, also to someone whose saved settings still have it switched on', async () => {
+    const saved: Partial<ClientSettings> = JSON.parse('{"allowScraping": true}');
+    const { user } = await open(saved, {}, 'Companies and industries');
+    await user.click(heading('Search server'));
 
-  it('says what it adds, what it never does, what it risks and what it needs', async () => {
-    await open({}, {}, 'Direct site access');
-    // What it adds to the usual way.
-    expect(said()).toContain('normally reach this app through Google for Jobs');
-    expect(said()).toContain('the search server also goes to LinkedIn and Indeed itself and reads their job search pages');
-    // What it never does.
-    expect(said()).toContain('No account is used.');
-    expect(said()).toContain('nothing from your resume');
-    // What it risks.
-    expect(said()).toContain('Those sites do not allow it.');
-    // The two sites are not read the same way, and the page does not hide that.
-    expect(said()).toContain('LinkedIn is asked openly');
-    expect(said()).toContain("makes the server's browser pass for a person's");
-    // What has to be true before the tick does anything.
-    expect(said()).toContain('This box ticked, the board ticked under Job boards, and a search server that is set up to do it.');
-  });
-
-  it('says that nothing can do the reading while no search server is set', async () => {
-    const { server } = await open({ allowScraping: true }, {}, 'Direct site access');
-    expect(screen.getByText('No search server is set, so nothing can do this reading yet. Set one under Search server.')).toBeInTheDocument();
-    expect(server.calls).toEqual([]);
-  });
-
-  it('says that it is asking the search server, then what the server has switched on', async () => {
-    const answer = held<object>();
-    await open({ apiUrl: SERVER }, { 'GET /api/health': () => answer.answer }, 'Direct site access');
-    expect(screen.getByText('Asking the search server whether it does this…')).toBeInTheDocument();
-
-    answer.release(health({ linkedinGuest: true }));
-    expect(await screen.findByText('The connected search server has this on for LinkedIn and off for Indeed.')).toBeInTheDocument();
-    expect(screen.queryByText(/Asking the search server/)).not.toBeInTheDocument();
-  });
-
-  it('says that the tick changes nothing while the server has both sites switched off', async () => {
-    await open({ apiUrl: SERVER, allowScraping: true }, { 'GET /api/health': () => health({}) }, 'Direct site access');
-    const notice = await screen.findByText(/^The connected search server has this/);
-    expect(notice).toHaveTextContent(
-      'The connected search server has this off for both LinkedIn and Indeed. Ticking the box changes nothing until whoever runs the server switches one of them on.',
-    );
-  });
-
-  it('says so in one go when the server has both sites switched on', async () => {
-    await open({ apiUrl: SERVER }, { 'GET /api/health': () => health({ linkedinGuest: true, playwright: true }) }, 'Direct site access');
-    const notice = await screen.findByText(/^The connected search server has this/);
-    expect(notice).toHaveTextContent(/^The connected search server has this on for both LinkedIn and Indeed\.$/);
-  });
-
-  it('says so when the search server does not answer', async () => {
-    await open({ apiUrl: SERVER }, { 'GET /api/health': () => new Response('Not found', { status: 404 }) }, 'Direct site access');
-    expect(await screen.findByText('The search server does not answer, so it cannot say whether it does this.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /direct site access/i })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('checkbox')).toHaveLength(BOARDS.length + INDUSTRIES.length);
+    expect(screen.queryByRole('checkbox', { name: /directly|direct site access/i })).not.toBeInTheDocument();
   });
 });
 
 describe('the search server', () => {
-  const health = (sources: object) => ({ ok: true, sources: { googleJobs: null, usajobs: false, linkedinGuest: false, playwright: false, ...sources } });
+  const health = (sources: object) => ({ ok: true, sources: { googleJobs: null, usajobs: false, ...sources } });
 
   it('warns that most boards are out of reach while none is set, even while its part is folded', async () => {
     const { user, server } = await open();
@@ -344,9 +286,9 @@ describe('the search server', () => {
   });
 
   it('says what a connected server can reach', async () => {
-    await open({ apiUrl: SERVER }, { 'GET /api/health': () => health({ googleJobs: 'jsearch', linkedinGuest: true }) }, 'Search server');
+    await open({ apiUrl: SERVER }, { 'GET /api/health': () => health({ googleJobs: 'jsearch' }) }, 'Search server');
     const notice = await screen.findByText(/^Connected\./);
-    expect(notice).toHaveTextContent('Connected. Google for Jobs: jsearch · USAJOBS: no key set · LinkedIn pages: on · Indeed browser: off');
+    expect(notice).toHaveTextContent(/^Connected\. Google for Jobs: jsearch · USAJOBS: no key set$/);
     expect(screen.getByLabelText('Search server URL')).toHaveValue(SERVER);
   });
 

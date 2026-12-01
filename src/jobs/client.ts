@@ -14,7 +14,6 @@ export const DEFAULT_SETTINGS: SearchSettings & { apiUrl: string } = {
   boards: DEFAULT_BOARDS,
   companies: [],
   industries: [],
-  allowScraping: false,
   apiUrl: DEFAULT_API_URL,
 };
 
@@ -44,7 +43,7 @@ export async function fetchJobDetail(id: string, apiUrl: string): Promise<Partia
 
 export interface Health {
   ok: boolean;
-  sources: { googleJobs: string | null; usajobs: boolean; linkedinGuest: boolean; playwright: boolean };
+  sources: { googleJobs: string | null; usajobs: boolean };
 }
 
 export async function fetchHealth(apiUrl: string): Promise<Health> {

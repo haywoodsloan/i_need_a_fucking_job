@@ -147,11 +147,19 @@ describe('fetch layer: http tier', () => {
     expect(siteOf('https://boeing.wd1.myworkdayjobs.com/wday/cxs/boeing/x/jobs')).toBe('myworkdayjobs.com');
   });
 
-  it('spaces LinkedIn requests out, one at a time', async () => {
-    const { fetcher, slept } = setup(async () => new Response('<li></li>'), { cacheMs: 0 });
-    await fetcher('https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?start=0');
-    await fetcher('https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?start=10');
+  it('spaces the requests to one site further apart when that site is given a gentler pace', async () => {
+    const { fetcher, slept } = setup(async () => new Response('<li></li>'), { cacheMs: 0, paceFor: { 'example.com': { concurrency: 1, gapMs: 800 } } });
+    await fetcher('https://jobs.example.com/search?start=0');
+    await fetcher('https://jobs.example.com/search?start=10');
     expect(slept).toEqual([800]);
+  });
+
+  it('gives no site a pace of its own unless it is told to', async () => {
+    // LinkedIn had one, for its own pages. They are not read any more.
+    const { fetcher, slept } = setup(async () => new Response('<li></li>'), { cacheMs: 0 });
+    await fetcher('https://www.linkedin.com/jobs/search?start=0');
+    await fetcher('https://www.linkedin.com/jobs/search?start=10');
+    expect(slept).toEqual([50]);
   });
 });
 

@@ -21,36 +21,48 @@ The shape of an entry:
 **Commits:** short hashes, when the entry is written after them.
 ```
 
-## 2026-12-01: The settings explain what direct site access is
+## 2026-12-01: Direct site access is gone, with the two routes behind it
 
-**Asked for:** Sloan: "the description of the direct site access needs to be better explained".
+**Asked for:** Sloan, in three steps. First: "the description of the direct site access needs to be better
+explained". On reading a better one: "If the "Direct site access" function doesn't do anything it shouldn't be
+there. Maybe I misunderstood, but if it really does nothing get rid of it". And once it was said what it would take
+to make it worth having: "Just remove it then".
 
 **Changed:**
 
-- **The "Direct site access" section of the settings says what it is** (`src/ui/SettingsPanel.tsx`). It had two
-  sentences and a tick named "Use direct site access when the server supports it". It now starts from the usual
-  way, LinkedIn's and Indeed's listings arriving through Google for Jobs, and says what the tick adds to that:
-  the search server reading the two sites' own job search pages. Four points follow: no account is used, the
-  sites' terms do not allow it and they may turn the server away, the two sites are read in different ways, and
-  the tick needs two more things to do anything. The tick is now named "Also read LinkedIn and Indeed directly".
-- **Under the tick, the section says what the server in use does:** that none is set, that it does not answer, or
-  for which of the two sites it has the reading switched on. When it has both off, it says that the tick changes
-  nothing until whoever runs the server switches one on.
+- **The settings have three sections, not four.** "Direct site access" and its tick are gone. The line that says
+  what a connected server can reach names Google for Jobs and USAJOBS, and no longer "LinkedIn pages" and "Indeed
+  browser".
+- **The server does not read LinkedIn's or Indeed's own pages**
+  ([0023](decisions/0023-linkedin-and-indeed-are-not-read-directly.md)). Their listings come through Google for
+  Jobs, as most of them did before. Removed: LinkedIn's route (`src/jobs/adapters/linkedin.ts`), the old Indeed
+  route and the reader of its pages (`server/src/indeed.ts`, `src/jobs/adapters/indeed.ts`), their tests and
+  LinkedIn's recording, the server settings `ENABLE_LINKEDIN_GUEST`, `ENABLE_PLAYWRIGHT` and
+  `PLAYWRIGHT_PROXY_URL`, the pace LinkedIn had in the fetch pipeline, and `linkedinGuest` and `playwright` in
+  what `/api/health` says.
+- **What is left over from before is ignored, not refused.** A page that was saved earlier still sends the old
+  switch, and a server that was set up earlier may still have the old settings. A search with both still goes to
+  Google for Jobs only. Three tests hold that, and one holds that the section does not come back.
+- **Rule 2 has no exception left.** No code in the repository hides that it is automated, and `AGENTS.md` says so
+  without naming a file that does.
 
 **Found on the way:**
 
-- **On Sloan's server both routes are off,** so the tick did nothing there, and nothing on the page said so.
+- **On Sloan's server both routes were off,** so the tick did nothing there, and nothing on the page said so.
   "When the server supports it" was the only hint.
-- **The old text gave Indeed the words that are true of LinkedIn:** "public, logged-out pages". LinkedIn's route
-  says what it is and stops when it is refused. Indeed's is the older one that makes its browser pass for a
-  person's ([0007](decisions/0007-no-bot-check-bypass.md)). The new text says that in one sentence. It goes when
-  the route goes.
+- **The old text gave Indeed the words that were true of LinkedIn only:** "public, logged-out pages". LinkedIn's
+  route said what it was and stopped when it was refused. Indeed's made its browser pass for a person's
+  ([0007](decisions/0007-no-bot-check-bypass.md)).
+- **A longer description was written first** and shown to Sloan, and it was what led to the removal. It is in the
+  history, one commit before this entry, and was never the newest state of `main`.
 - **The browser tests ran on Sloan's computer for the first time,** in the Edge that is already there
-  (`BROWSER_CHANNEL=msedge`): 6 of 6 passed. That was a row of what waited on Sloan, and it is gone from
-  [status.md](status.md#waiting-on-sloan). The row about other devices at home, row 7 until now, is row 6.
+  (`BROWSER_CHANNEL=msedge`): 6 of 6 passed.
+- **Two rows of what waited on Sloan are gone** from [status.md](status.md#waiting-on-sloan): the browser tests
+  on Sloan's computer, and whether to delete the old Indeed route. The rows after them moved up. Other devices at
+  home, row 7 until now, is row 5.
 
-**Left open:** whether to delete the old Indeed route is still Sloan's to settle
-([status.md](status.md#waiting-on-sloan), row 3).
+**Left open:** nothing new. What should happen when the month's Google for Jobs requests run out was open before,
+and matters more now that LinkedIn has no other way in ([status.md](status.md#waiting-on-sloan), row 1).
 
 ## 2026-12-01: The app runs with no window on Sloan's computer
 

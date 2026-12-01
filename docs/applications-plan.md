@@ -290,8 +290,8 @@ This follows the tiered idea already used for search ([fetch-tiers.md](fetch-tie
 
 No tier tries to solve or avoid a bot check. A challenge pauses the job and moves it to tier 3, then tier 4. The
 logged-in connectors use a normal browser with no detection-hiding flags, no fingerprint spoofing and no proxy
-rotation. (The Indeed search route in `server/src/indeed.ts` sets a flag that hides automation. Connectors must not
-inherit it.)
+rotation. (The old Indeed search route set a flag that hides automation. It was removed on 2026-12-01,
+[0023](decisions/0023-linkedin-and-indeed-are-not-read-directly.md). Connectors must never do what it did.)
 
 Anything sent with a user's login stays out of the search fetch pipeline in `server/src/fetcher.ts`. That pipeline's
 cache is shared by all users (its key is the request, not who asked), and its plug-in tiers (`FETCH_TIERS_MODULE`)

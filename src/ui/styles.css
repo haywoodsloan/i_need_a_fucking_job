@@ -279,12 +279,6 @@ button.sources-line:hover > span:first-of-type { color: var(--text); }
 .panel-body > p { margin: 0 0 10px; font-size: 13px; color: var(--muted); }
 .panel-body h4 { margin: 18px 0 2px; font-size: 13px; font-weight: 600; }
 .panel-body .notice { margin-top: 10px; }
-/* What to know before choosing something in a section: a few points, each led by a few words in bold. */
-.points { margin: 0 0 10px; padding-left: 18px; font-size: 13px; color: var(--muted); }
-.points li + li { margin-top: 6px; }
-.points strong { color: var(--text); font-weight: 600; }
-/* A line under the choices that says how things stand, while it is not yet a notice. */
-.panel-body .options + p { margin: 10px 0 0; }
 /* Lists of things to tick: one to a row, or two side by side where the names are short. */
 .options { display: flex; flex-direction: column; gap: 2px; margin: 0 -8px; }
 .options.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2px 8px; }
