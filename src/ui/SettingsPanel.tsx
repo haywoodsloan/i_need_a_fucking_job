@@ -123,15 +123,36 @@ export function SettingsPanel({ settings, setSettings, onClose }: Props) {
 
         <Section title="Direct site access" badge="Experimental" summary={settings.allowScraping ? 'On' : 'Off'} {...fold('direct')}>
           <p>
-            Also read LinkedIn's and Indeed's public, logged-out pages from the search server. This finds more listings, but those sites may
-            block the server at any time. No account is ever used.
+            LinkedIn's and Indeed's listings normally reach this app through Google for Jobs, a service that has already collected them. With
+            this on, the search server also goes to LinkedIn and Indeed itself and reads their job search pages, so a search can find
+            listings that Google has not picked up yet.
           </p>
+          <ul className="points">
+            <li>
+              <strong>No account is used.</strong> The server reads only what those sites show a visitor who is not signed in. It sends them
+              the search, and nothing from your resume.
+            </li>
+            <li>
+              <strong>Those sites do not allow it.</strong> Their terms rule out reading by a program, and either may turn the server away at
+              any time. A site that does shows in the results as blocked or failed, and the rest of the search goes on.
+            </li>
+            <li>
+              <strong>The two are read differently.</strong> LinkedIn is asked openly: the server says that it is a job search tool, asks for
+              one page at a time and stops when it is refused. Indeed is reached by an older route that makes the server's browser pass for a
+              person's, which the rest of this app refuses to do.
+            </li>
+            <li>
+              <strong>It needs three things.</strong> This box ticked, the board ticked under Job boards, and a search server that is set up
+              to do it.
+            </li>
+          </ul>
           <div className="options">
             <label className="option">
               <input type="checkbox" checked={settings.allowScraping} onChange={(e) => set({ allowScraping: e.target.checked })} />
-              <span className="option-name">Use direct site access when the server supports it</span>
+              <span className="option-name">Also read LinkedIn and Indeed directly</span>
             </label>
           </div>
+          <DirectAccessNow apiUrl={apiUrl} check={check} />
         </Section>
 
         <Section title="Search server" summary={server.summary} tone={server.tone} {...fold('server')}>
@@ -140,6 +161,23 @@ export function SettingsPanel({ settings, setSettings, onClose }: Props) {
       </aside>
     </>
   );
+}
+
+/**
+ * The third of the things direct site access needs: what the search server in use does about it. Ticking the box
+ * asks for the reading, and only a server that is set up for a site does it. Without this line a tick that changes
+ * nothing looks the same as one that works.
+ */
+function DirectAccessNow({ apiUrl, check }: { apiUrl: string; check: ServerCheck }) {
+  if (!apiUrl) return <div className="notice">No search server is set, so nothing can do this reading yet. Set one under Search server.</div>;
+  if (check.error) return <div className="notice bad">The search server does not answer, so it cannot say whether it does this.</div>;
+  if (!check.health) return <p>Asking the search server whether it does this…</p>;
+  const { linkedinGuest, playwright } = check.health.sources;
+  const on = (is: boolean) => (is ? 'on' : 'off');
+  const has = 'The connected search server has this';
+  const says = !linkedinGuest === !playwright ? `${has} ${on(linkedinGuest)} for both LinkedIn and Indeed.` : `${has} ${on(linkedinGuest)} for LinkedIn and ${on(playwright)} for Indeed.`;
+  if (!linkedinGuest && !playwright) return <div className="notice">{says} Ticking the box changes nothing until whoever runs the server switches one of them on.</div>;
+  return <div className="notice ok">{says}</div>;
 }
 
 function CompanyCombo({ selected, onAdd }: { selected: string[]; onAdd: (id: string) => void }) {

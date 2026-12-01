@@ -15,7 +15,9 @@ duplicates (same company + title + city) into one posting that lists every board
 | 5 | **Headless browser** (`ENABLE_PLAYWRIGHT=1`) | Indeed | Free software, but realistically needs a paid residential proxy | High. Strong bot detection, frequent breakage, against the site's terms. |
 
 Routes 4 and 5 are off unless the server enables them **and** the user turns on "Direct site access" in settings.
-Neither ever logs in or uses anyone's account.
+Neither ever logs in or uses anyone's account. That section of the settings explains the two routes in plain
+words, and says for the server in use whether each one is switched on, so a tick that changes nothing does not
+look like one that works.
 
 Route 5 is older code (`server/src/indeed.ts`) that hides that it is automated. That goes against the rule this
 project has since settled on ([decisions/0007](decisions/0007-no-bot-check-bypass.md)), so it is not extended, and

@@ -21,6 +21,37 @@ The shape of an entry:
 **Commits:** short hashes, when the entry is written after them.
 ```
 
+## 2026-12-01: The settings explain what direct site access is
+
+**Asked for:** Sloan: "the description of the direct site access needs to be better explained".
+
+**Changed:**
+
+- **The "Direct site access" section of the settings says what it is** (`src/ui/SettingsPanel.tsx`). It had two
+  sentences and a tick named "Use direct site access when the server supports it". It now starts from the usual
+  way, LinkedIn's and Indeed's listings arriving through Google for Jobs, and says what the tick adds to that:
+  the search server reading the two sites' own job search pages. Four points follow: no account is used, the
+  sites' terms do not allow it and they may turn the server away, the two sites are read in different ways, and
+  the tick needs two more things to do anything. The tick is now named "Also read LinkedIn and Indeed directly".
+- **Under the tick, the section says what the server in use does:** that none is set, that it does not answer, or
+  for which of the two sites it has the reading switched on. When it has both off, it says that the tick changes
+  nothing until whoever runs the server switches one on.
+
+**Found on the way:**
+
+- **On Sloan's server both routes are off,** so the tick did nothing there, and nothing on the page said so.
+  "When the server supports it" was the only hint.
+- **The old text gave Indeed the words that are true of LinkedIn:** "public, logged-out pages". LinkedIn's route
+  says what it is and stops when it is refused. Indeed's is the older one that makes its browser pass for a
+  person's ([0007](decisions/0007-no-bot-check-bypass.md)). The new text says that in one sentence. It goes when
+  the route goes.
+- **The browser tests ran on Sloan's computer for the first time,** in the Edge that is already there
+  (`BROWSER_CHANNEL=msedge`): 6 of 6 passed. That was a row of what waited on Sloan, and it is gone from
+  [status.md](status.md#waiting-on-sloan). The row about other devices at home, row 7 until now, is row 6.
+
+**Left open:** whether to delete the old Indeed route is still Sloan's to settle
+([status.md](status.md#waiting-on-sloan), row 3).
+
 ## 2026-12-01: The app runs with no window on Sloan's computer
 
 **Asked for:** Sloan: "I'd prefer it if the job app site didn't keep a CLI window open on my desktop."

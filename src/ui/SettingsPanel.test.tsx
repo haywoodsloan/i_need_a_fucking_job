@@ -82,7 +82,7 @@ describe('the parts of the panel', () => {
 
   it('unfolds a part from its heading, and folds it again', async () => {
     const { user } = await open();
-    const access = () => screen.queryByRole('checkbox', { name: 'Use direct site access when the server supports it' });
+    const access = () => screen.queryByRole('checkbox', { name: 'Also read LinkedIn and Indeed directly' });
     expect(access()).not.toBeInTheDocument();
 
     await user.click(heading('Direct site access'));
@@ -254,12 +254,71 @@ describe('choosing industries and direct site access', () => {
 
   it('leaves direct site access off until it is asked for', async () => {
     const { user, current } = await open({}, {}, 'Direct site access');
-    const toggle = screen.getByRole('checkbox', { name: 'Use direct site access when the server supports it' });
+    const toggle = screen.getByRole('checkbox', { name: 'Also read LinkedIn and Indeed directly' });
     expect(toggle).not.toBeChecked();
 
     await user.click(toggle);
     expect(current().allowScraping).toBe(true);
     expect(heading('Direct site access')).toHaveAccessibleName('Direct site access Experimental On');
+  });
+});
+
+describe('explaining direct site access', () => {
+  // Sloan asked for this: "the description of the direct site access needs to be better explained".
+  const health = (sources: object) => ({ ok: true, sources: { googleJobs: null, usajobs: false, linkedinGuest: false, playwright: false, ...sources } });
+  /** Everything the unfolded part says, as one run of text. */
+  const said = () => heading('Direct site access').closest('section')!.textContent!.replace(/\s+/g, ' ');
+
+  it('says what it adds, what it never does, what it risks and what it needs', async () => {
+    await open({}, {}, 'Direct site access');
+    // What it adds to the usual way.
+    expect(said()).toContain('normally reach this app through Google for Jobs');
+    expect(said()).toContain('the search server also goes to LinkedIn and Indeed itself and reads their job search pages');
+    // What it never does.
+    expect(said()).toContain('No account is used.');
+    expect(said()).toContain('nothing from your resume');
+    // What it risks.
+    expect(said()).toContain('Those sites do not allow it.');
+    // The two sites are not read the same way, and the page does not hide that.
+    expect(said()).toContain('LinkedIn is asked openly');
+    expect(said()).toContain("makes the server's browser pass for a person's");
+    // What has to be true before the tick does anything.
+    expect(said()).toContain('This box ticked, the board ticked under Job boards, and a search server that is set up to do it.');
+  });
+
+  it('says that nothing can do the reading while no search server is set', async () => {
+    const { server } = await open({ allowScraping: true }, {}, 'Direct site access');
+    expect(screen.getByText('No search server is set, so nothing can do this reading yet. Set one under Search server.')).toBeInTheDocument();
+    expect(server.calls).toEqual([]);
+  });
+
+  it('says that it is asking the search server, then what the server has switched on', async () => {
+    const answer = held<object>();
+    await open({ apiUrl: SERVER }, { 'GET /api/health': () => answer.answer }, 'Direct site access');
+    expect(screen.getByText('Asking the search server whether it does this…')).toBeInTheDocument();
+
+    answer.release(health({ linkedinGuest: true }));
+    expect(await screen.findByText('The connected search server has this on for LinkedIn and off for Indeed.')).toBeInTheDocument();
+    expect(screen.queryByText(/Asking the search server/)).not.toBeInTheDocument();
+  });
+
+  it('says that the tick changes nothing while the server has both sites switched off', async () => {
+    await open({ apiUrl: SERVER, allowScraping: true }, { 'GET /api/health': () => health({}) }, 'Direct site access');
+    const notice = await screen.findByText(/^The connected search server has this/);
+    expect(notice).toHaveTextContent(
+      'The connected search server has this off for both LinkedIn and Indeed. Ticking the box changes nothing until whoever runs the server switches one of them on.',
+    );
+  });
+
+  it('says so in one go when the server has both sites switched on', async () => {
+    await open({ apiUrl: SERVER }, { 'GET /api/health': () => health({ linkedinGuest: true, playwright: true }) }, 'Direct site access');
+    const notice = await screen.findByText(/^The connected search server has this/);
+    expect(notice).toHaveTextContent(/^The connected search server has this on for both LinkedIn and Indeed\.$/);
+  });
+
+  it('says so when the search server does not answer', async () => {
+    await open({ apiUrl: SERVER }, { 'GET /api/health': () => new Response('Not found', { status: 404 }) }, 'Direct site access');
+    expect(await screen.findByText('The search server does not answer, so it cannot say whether it does this.')).toBeInTheDocument();
   });
 });
 
