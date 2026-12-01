@@ -1,6 +1,6 @@
 # Status
 
-**Last updated: 2026-11-26.**
+**Last updated: 2026-12-01.**
 
 Where the project stands: what works, what comes next, what only Sloan can settle, and what is known to be wrong or
 unchecked. This file is rewritten whenever one of those changes, so it is always about today. What happened and
@@ -141,6 +141,10 @@ Built and tested with stand-ins, never yet run for real:
   afterwards ([applications.md](applications.md#after-a-restart)). The tracker runs there since 2026-11-26. It
   held every application, unchanged, after the app was stopped and started. The computer itself has not been
   restarted since, and no form has been filled in again from its record.
+- The app outliving the session that started it, now that it runs with no window on Sloan's computer
+  ([applications.md](applications.md#after-a-restart)). It was started that way on 2026-12-01 and stopped again
+  within minutes, at Sloan's word. The minimized window it replaces did outlive its session, started outside the
+  session's job in the same way.
 - Sign-in on Windows by a person (row 4 above).
 - The breached-password lookup against the real service. To check: try to create an account with
   `password1234567`. It should be refused.

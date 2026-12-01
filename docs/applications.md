@@ -355,13 +355,28 @@ the app starts it. Do not add a startup entry, a scheduled task or a service wit
 Nothing is lost in between: the applications are files, not something a running server holds.
 
 1. **Is the app running?** `curl http://localhost:8787/api/health` answers with `"applications": true` when it is.
-2. **If not, start it** in the repository's folder with `npm run local`, in a window of its own, and leave it
-   running. It serves the app at `http://localhost:5173` and the server at `http://localhost:8787`. An assistant
-   has to start it in a way that outlives its own session. On Windows that takes three things. Start the window
-   outside the job that holds the session's processes, or it ends with the session. Give it the environment
-   Windows builds for the signed-in user, and not the session's own, which can hold keys. Set the window's title
-   again once the app is up, because npm puts its own title on it. Closing the window stops the app, and loses
-   nothing.
+2. **If not, start it** in the repository's folder with `npm run local`, and leave it running. It serves the app
+   at `http://localhost:5173` and the server at `http://localhost:8787`. Stopping it loses nothing.
+
+   On Sloan's computer the app runs with no window. Sloan, on 2026-12-01: "I'd prefer it if the job app site
+   didn't keep a CLI window open on my desktop". Until then it ran in a minimized window. Do not put it back in
+   one without asking.
+
+   An assistant also has to start it in a way that outlives its own session. On Windows the two wishes together
+   take five things:
+
+   - Start it outside the job that holds the session's processes, or it ends with the session.
+   - Give it a console that has no window (`CREATE_NO_WINDOW`). Everything the app starts shares that console, so
+     nothing shows on the desktop or the taskbar.
+   - Give it the environment Windows builds for the signed-in user, and not the session's own, which can hold
+     keys.
+   - Send what it prints to a file, because there is no window to read it in. Leave its input alone: Vite stops
+     when its input ends.
+   - Write down which process was started and the moment it began, because there is no window to close. To stop
+     the app, end that process and everything it started, after checking that it is still the one written down.
+
+   Two scripts on Sloan's computer do this, `server/.data/start-job-app.ps1` and `server/.data/stop-job-app.ps1`.
+   They are not in the repository. What the app prints is in `server/.data/job-app.log`.
 3. **Read the list:** `GET /api/applications`. Every application is there as it was left, with its stage and what
    is left for the user.
 4. **Put a form back** when its browser tab is gone. Open `form.url`. Follow `form.notes`. Type every answer whose

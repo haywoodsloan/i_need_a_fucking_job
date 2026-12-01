@@ -21,6 +21,34 @@ The shape of an entry:
 **Commits:** short hashes, when the entry is written after them.
 ```
 
+## 2026-12-01: The app runs with no window on Sloan's computer
+
+**Asked for:** Sloan: "I'd prefer it if the job app site didn't keep a CLI window open on my desktop."
+
+**Changed:**
+
+- **On Sloan's computer the app has no window any more,** where it had a minimized one. Nothing in the app
+  changed: the two scripts that start and stop it there are not in the repository. The start script gives the app
+  a console without a window and sends what the app prints to a file. The stop script takes the place of closing
+  the window. It ends the one process the start wrote down, with everything that process started, and only after
+  checking that the process is still that one.
+- **[applications.md](applications.md#after-a-restart) says what it takes on Windows,** with Sloan's words, so
+  that the next session does not put the window back.
+- **The running app was switched over** once the session that was filling application forms had paused. The
+  tracker listed the same 12 applications afterwards, and every file under `server/.data/applications` was the
+  same as before, byte for byte. Sloan then had the app stopped for the evening, which the new stop script did.
+
+**Found on the way:**
+
+- **Vite stops when its input ends,** unless `CI` is `true`. A program started with no window is usually given an
+  empty input, and that would have ended the app's page a moment after it started. The app keeps the input of its
+  own console instead, where nothing is ever typed.
+- **The scripts were tried on a stand-in first,** because the app was in use: a copy of `scripts/local.mjs` and
+  two small servers on other ports. Both scripts take the folder and the ports to look at for that reason.
+
+**Left open:** nobody has yet seen the app, started this way, outlive the session that started it
+([status.md](status.md#not-yet-tried-on-a-real-machine)).
+
 ## 2026-11-26: The tracker runs on Sloan's computer, and a test that depended on timing is fixed
 
 **Asked for:** nothing new. Sloan was asked with a card, "Put the application tracker on main and set it up on
