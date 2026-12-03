@@ -1,6 +1,6 @@
 # Status
 
-**Last updated: 2026-11-26.**
+**Last updated: 2026-12-03.**
 
 Where the project stands: what works, what comes next, what only Sloan can settle, and what is known to be wrong or
 unchecked. This file is rewritten whenever one of those changes, so it is always about today. What happened and
@@ -15,7 +15,7 @@ Contents: [Built](#built) · [Not built](#not-built) · [Next](#next) · [Waitin
 | --- | --- | --- |
 | Job search | One search bar over many sources: Google for Jobs (needs a key), employer hiring systems (Greenhouse, Lever, Ashby, SmartRecruiters, Workday, Amazon Jobs), USAJOBS (needs a key), LinkedIn's public pages (off unless switched on), Remote OK and Remotive. Duplicates are merged into one posting. A posting is read inside the app. | [job-sources.md](job-sources.md) |
 | Reaching job sources | Every request the server makes goes through one pipeline: cache, plain HTTP, an optional browser, and a place to plug in more. A bot check is reported as blocked. | [fetch-tiers.md](fetch-tiers.md) |
-| Resume | PDF, Word and text files are read in the browser, by rules, into fields that are exact slices of the file. A review screen shows the file and the fields side by side. Stored in the browser only. | [resume-model.md](resume-model.md) |
+| Resume | PDF, Word and text files are read in the browser, by rules, into fields that are exact slices of the file. A review screen shows the file beside an outline of what was read, which is confirmed line by line with a tick. Stored in the browser only. | [resume-model.md](resume-model.md) |
 | Accounts | Invite-only sign-in, sessions, recovery codes and admin commands. Off until set up. This is step 0 of the plan. | [accounts.md](accounts.md) |
 | Application tracker | On a person's own computer, the app's server keeps every application as a file: the job, the stage, the address of the form, and every question of the form with what goes in it and who wrote that. The Applications page shows what is left for the user. An assistant that prepares applications works on the same records. A restart of the app or the computer loses nothing. This is step 1 of the plan, for a person's own computer. | [applications.md](applications.md) |
 | Who reaches the server | Left alone, the server answers the computer it runs on and no other. A hosted copy says with `HOST=0.0.0.0` that other computers reach it. | [applications.md](applications.md#the-server-answers-this-computer-only) |
@@ -142,6 +142,9 @@ Built and tested with stand-ins, never yet run for real:
   held every application, unchanged, after the app was stopped and started. The computer itself has not been
   restarted since, and no form has been filled in again from its record.
 - Sign-in on Windows by a person (row 4 above).
+- The resume review with a real resume. Its outline was built and measured on made-up resumes on 2026-12-03
+  ([resume-model.md](resume-model.md#review-screen)). A resume never leaves the browser it was added in, so only
+  Sloan can look at their own in it.
 - The breached-password lookup against the real service. To check: try to create an account with
   `password1234567`. It should be refused.
 - The fixture recorder against the live job sites (row 5 above).

@@ -12,7 +12,7 @@ Every `Field` has:
 | `spans` | Character ranges in `source.text` the value was taken from |
 | `origin` | `source` (verbatim from the file) or `user` (typed by the user) |
 | `status` | `pending`, `verified`, or `rejected` |
-| `confidence` | How sure the parser is that the text is in the right slot (drives review order hints) |
+| `confidence` | How sure the parser is that the text is in the right slot (the review screen marks a field it was guessing at) |
 
 `checkIntegrity(resume)` re-reads the text at every span and compares it to the value. Any mismatch is a hard
 failure. `toApplicationProfile(resume)` (what automated applying will consume) throws if integrity fails and returns
@@ -63,10 +63,34 @@ No AI and no network. `parseResume` is deterministic rules:
 
 ## Review screen
 
-Left: the original (rendered PDF page with highlights, or the extracted text). Right: the fields. Selecting either
-side highlights the other. Text not captured by any field gets a wavy underline. To fix a wrong field without
-retyping, select the right text in the Text view and choose "Use" for the active field, which keeps it verbatim.
-Typing a correction is allowed and is marked `typed`.
+Two panes ([0023](decisions/0023-the-resume-review-is-an-outline-to-tick.md)).
+
+**Left, the file:** the PDF page with a highlight over each field, or the text that was read from it. Text that
+ended up in no field is underlined. Under it, one line says how much of the text was captured and whether every
+field still matches the file word for word.
+
+**Right, what was read,** as an outline that reads like the resume (`src/ui/resumeOutline.ts`):
+
+| Part | How it is laid out |
+| --- | --- |
+| Contact | A line for each detail, with its name in front. All the links share one line. |
+| Summary, and any section the parser has no shape for | A line for each paragraph or item. |
+| A job | Title "at" employer on one line, place and dates on the next, then a line for each bullet. |
+| A school | The school on one line, then degree, field of study, place, dates and GPA on the next. |
+| Skills | One line for each group: its name, then each skill. |
+
+The words between two fields on a line are the page's. They are in no field and never leave the page.
+
+- **A tick in front of a line** confirms everything on it that is still to review. Taken out, it takes those
+  confirmations back. A section's tick does the same for all of its lines. A field that was removed stays removed.
+  A line that is confirmed in part shows a tick that is neither set nor empty.
+- **Pressing the words of a field chooses it.** Both panes then show it, and the bar under the outline names it,
+  says how it stands, and has Confirm, Remove and Edit. The keys do the same: J and K move, V confirms, X removes,
+  E edits, N goes to the next field that is still to review.
+- **A field is marked** only where the parser was guessing its slot (a confidence under 0.6). A correction the
+  user typed is marked `typed`.
+- **To fix a wrong field without retyping,** choose it, select the right text in the Text view and press "Use".
+  That keeps it verbatim. Typing a correction is allowed too.
 
 ## Tests
 
@@ -76,6 +100,7 @@ Typing a correction is allowed and is marked `typed`.
 | `src/resume/parse.test.ts`, `src/resume/dates.test.ts`, `src/resume/extract.test.ts` | The rules, on sample resumes and small pieces of text |
 | `src/resume/parse.property.test.ts` | Made-up text and PDFs by the hundred: the parser never fails, and every field is the file's exact words |
 | `test/integration/pdf.test.ts`, `test/integration/docx.test.ts` | A real PDF and a real Word file through the real readers |
+| `src/ui/resumeOutline.test.ts` | The outline: every field is in it once, in order, on the line it belongs on |
 | `src/ui/ResumePage.test.tsx`, `test/e2e/app.e2e.ts` | The review screen, in a simulated and in a real browser |
 
 ## Known limits

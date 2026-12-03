@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { deleteFile, getFile, putFile } from '../lib/storage';
 import { ACCEPTED, fileToSource, loadPdfjs } from '../resume/load';
 import {
@@ -15,6 +15,8 @@ import {
   type Span,
 } from '../resume/model';
 import { parseResume } from '../resume/parse';
+import { count } from './controls';
+import { groupKind, outlineOf, tickOf, type GroupKind } from './resumeOutline';
 
 interface Props {
   resume: ParsedResume | null;
@@ -90,11 +92,6 @@ function Dropzone({ onFile, busy, error }: { onFile: (f: File) => void; busy: bo
   );
 }
 
-type GroupKind = 'contact' | 'experience' | 'education' | 'skills' | 'other';
-const groupKind = (path: (string | number)[]): GroupKind => {
-  const head = path[0];
-  return head === 'contact' || head === 'experience' || head === 'education' || head === 'skills' ? head : 'other';
-};
 const DOT: Record<GroupKind, string> = {
   contact: 'var(--contact-strong)',
   experience: 'var(--exp-strong)',
@@ -106,9 +103,14 @@ const DOT: Record<GroupKind, string> = {
 const HEADING = -2;
 const NONE = -1;
 
+/** Below this the parser is guessing which slot the words belong in, and the field is marked for a look. */
+const UNSURE = 0.6;
+const SURE = 0.85;
+
 function Review(props: { resume: ParsedResume; setResume: (r: ParsedResume) => void; onReplace: (f: File) => void; onRemove: () => void; error: string | null }) {
   const { resume, setResume, onReplace, onRemove, error } = props;
   const refs = useMemo(() => listFields(resume), [resume]);
+  const outline = useMemo(() => outlineOf(refs), [refs]);
   const [activeId, setActiveId] = useState<string | null>(refs[0]?.field.id ?? null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [view, setView] = useState<'page' | 'text'>(resume.source.kind === 'pdf' ? 'page' : 'text');
@@ -161,17 +163,32 @@ function Review(props: { resume: ParsedResume; setResume: (r: ParsedResume) => v
     [patch, move],
   );
 
+  /**
+   * The tick of a line or of a section. It confirms what is still to review there. Once everything is confirmed,
+   * it takes the confirmations back. What was removed stays removed either way.
+   */
+  const tick = (ticked: FieldRef[]) => {
+    const [from, to]: Field['status'][] = tickOf(ticked) === 'on' ? ['verified', 'pending'] : ['pending', 'verified'];
+    let next = resume;
+    for (const r of ticked) if (r.field.status === from) next = updateField(next, r.path, { status: to });
+    setResume(next);
+  };
+
   // Keyboard review: j/k move, v verify, x reject, e edit, n next unreviewed.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (t.closest('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
+      // A tick is an input too, and the keys go on working from it. A box that is typed in keeps its keys.
+      if (t.closest('input:not([type="checkbox"]), textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
       const ref = refs.find((r) => r.field.id === activeId);
       const k = e.key.toLowerCase();
+      // Enter and the space bar belong to a button or a tick that has the focus. Anywhere else they confirm.
+      const onControl = !!t.closest('button, input, a');
+      const press = (e.key === 'Enter' && !onControl) || (e.key === ' ' && !!t.closest('.field'));
       if (k === 'j' || e.key === 'ArrowDown') move(1);
       else if (k === 'k' || e.key === 'ArrowUp') move(-1);
       else if (k === 'n') move(1, true);
-      else if (ref && (k === 'v' || e.key === 'Enter')) setStatus(ref, 'verified', ref.field.status !== 'verified');
+      else if (ref && (k === 'v' || press)) setStatus(ref, 'verified', ref.field.status !== 'verified');
       else if (ref && k === 'x') setStatus(ref, 'rejected', ref.field.status !== 'rejected');
       else if (ref && k === 'e') setEditingId(ref.field.id);
       else return;
@@ -181,10 +198,14 @@ function Review(props: { resume: ParsedResume; setResume: (r: ParsedResume) => v
     return () => window.removeEventListener('keydown', onKey);
   }, [refs, activeId, move, setStatus]);
 
-  // Keep the active field visible in both panes.
+  // Keep the active field visible in both panes. If the focus was on a field, it goes along.
   useEffect(() => {
     if (!activeId || !root.current) return;
-    root.current.querySelectorAll(`[data-field="${CSS.escape(activeId)}"]`).forEach((el) => el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+    root.current.querySelectorAll<HTMLElement>(`[data-field="${CSS.escape(activeId)}"]`).forEach((el) => {
+      el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      const focused = document.activeElement;
+      if (el.matches('.field') && focused !== el && focused?.matches('.field')) el.focus({ preventScroll: true });
+    });
   }, [activeId, view]);
 
   const useSelection = (span: Span) => {
@@ -202,22 +223,6 @@ function Review(props: { resume: ParsedResume; setResume: (r: ParsedResume) => v
     patch(ref, { spans, value: textOfSpans(text, spans), origin: 'source', status: 'verified' });
   };
 
-  const groups = useMemo(() => {
-    const out: { name: string; kind: GroupKind; refs: FieldRef[] }[] = [];
-    for (const r of refs) {
-      const last = out[out.length - 1];
-      if (last && last.name === r.group) last.refs.push(r);
-      else out.push({ name: r.group, kind: groupKind(r.path), refs: [r] });
-    }
-    return out;
-  }, [refs]);
-
-  const verifyGroup = (g: FieldRef[]) => {
-    let next = resume;
-    for (const r of g) if (r.field.status === 'pending') next = updateField(next, r.path, { status: 'verified' });
-    setResume(next);
-  };
-
   const exportProfile = () => {
     const blob = new Blob([JSON.stringify(toApplicationProfile(resume), null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
@@ -227,59 +232,45 @@ function Review(props: { resume: ParsedResume; setResume: (r: ParsedResume) => v
     URL.revokeObjectURL(a.href);
   };
 
+  const save = (r: FieldRef, value: string | null) => {
+    setEditingId(null);
+    if (value !== null && value.trim() && value.trim() !== r.field.value) {
+      patch(r, { value: value.trim(), origin: 'user', spans: [], status: 'verified' });
+    }
+  };
+
   const activeRef = refs.find((r) => r.field.id === activeId);
   const pct = (n: number) => `${stats.total ? (n / stats.total) * 100 : 0}%`;
+  const isPdf = resume.source.kind === 'pdf';
 
   return (
     <main className="review" ref={root}>
-      <div className="review-bar">
-        <strong>{resume.source.fileName}</strong>
-        <span className="progress" title={`${stats.verified} confirmed, ${stats.rejected} removed, ${stats.pending} to review`}>
-          <span style={{ width: pct(stats.verified), background: 'var(--ok)' }} />
-          <span style={{ width: pct(stats.rejected), background: 'var(--bad)' }} />
-        </span>
-        <span className="small">
-          {stats.verified + stats.rejected} of {stats.total} reviewed
-        </span>
-        <span className="small muted" title="Share of the resume's text that ended up in a field. Text with a wavy underline was not captured.">
-          {Math.round(coverage * 100)}% of text captured
-        </span>
-        <span className={`small ${problems.length ? '' : 'muted'}`} style={problems.length ? { color: 'var(--bad)' } : undefined} title={problems.map((p) => `${p.label}: ${p.reason}`).join('\n')}>
-          {problems.length ? `${problems.length} fields differ from the source` : 'Every field matches the source word for word'}
-        </span>
-        <span style={{ flex: 1 }} />
-        <button className="btn small" onClick={() => move(1, true)} disabled={!stats.pending}>
-          Next to review <span className="kbd">N</span>
-        </button>
-        <button className="btn small" onClick={exportProfile} disabled={problems.length > 0} title="Download the confirmed fields as JSON">
-          Export confirmed
-        </button>
-        <button className="btn small" onClick={() => fileInput.current?.click()}>
-          Replace
-        </button>
-        <button className="btn small" onClick={() => confirm('Remove this resume from this browser?') && onRemove()}>
-          Remove
-        </button>
-        <input ref={fileInput} type="file" accept={ACCEPTED} hidden onChange={(e) => e.target.files?.[0] && onReplace(e.target.files[0])} />
-      </div>
-      {error && <div className="notice bad" style={{ margin: '0 20px 10px' }}>{error}</div>}
+      {error && <div className="notice bad">{error}</div>}
       <div className="review-body">
         <section className="pane" aria-label="Original resume">
           <div className="pane-head">
-            <strong>Your resume</strong>
-            {resume.source.kind === 'pdf' && (
-              <span className="chips" style={{ margin: 0 }}>
-                <button className="chip" aria-pressed={view === 'page'} onClick={() => setView('page')}>
+            <strong className="file-name">{resume.source.fileName}</strong>
+            <span className="grow" />
+            {isPdf && (
+              <span className="switch" role="group" aria-label="Show the resume as">
+                <button aria-pressed={view === 'page'} onClick={() => setView('page')}>
                   Page
                 </button>
-                <button className="chip" aria-pressed={view === 'text'} onClick={() => setView('text')}>
+                <button aria-pressed={view === 'text'} onClick={() => setView('text')}>
                   Text
                 </button>
               </span>
             )}
+            <button className="btn small" onClick={() => fileInput.current?.click()}>
+              Replace
+            </button>
+            <button className="btn small" onClick={() => confirm('Remove this resume from this browser?') && onRemove()}>
+              Remove
+            </button>
+            <input ref={fileInput} type="file" accept={ACCEPTED} hidden onChange={(e) => e.target.files?.[0] && onReplace(e.target.files[0])} />
           </div>
           <div className="pane-body">
-            {view === 'page' && resume.source.kind === 'pdf' ? (
+            {view === 'page' && isPdf ? (
               bytes ? (
                 <PdfView resume={resume} bytes={bytes} refs={refs} owner={owner} activeId={activeId} setActiveId={setActiveId} />
               ) : (
@@ -295,78 +286,127 @@ function Review(props: { resume: ParsedResume; setResume: (r: ParsedResume) => v
               <TextView resume={resume} refs={refs} owner={owner} activeId={activeId} setActiveId={setActiveId} activeLabel={activeRef?.label} onUseSelection={useSelection} />
             )}
           </div>
+          <div className="pane-foot">
+            <span title="Share of the resume's text that ended up in a field. Underlined text was not captured.">{Math.round(coverage * 100)}% of text captured</span>
+            <span className={problems.length ? 'bad' : undefined} title={problems.map((p) => `${p.label}: ${p.reason}`).join('\n')}>
+              {problems.length ? `${count(problems.length, 'field differs', 'fields differ')} from the source` : 'Every field matches the source word for word'}
+            </span>
+          </div>
         </section>
 
         <section className="pane" aria-label="Extracted fields">
           <div className="pane-head">
             <strong>What we read</strong>
-            <span className="small muted">
-              <span className="kbd">J</span> <span className="kbd">K</span> move · <span className="kbd">V</span> confirm · <span className="kbd">X</span> remove ·{' '}
-              <span className="kbd">E</span> edit
+            <span className="small muted" title={`${stats.verified} confirmed, ${stats.rejected} removed, ${stats.pending} to review`}>
+              {stats.verified + stats.rejected} of {stats.total} reviewed
+            </span>
+            <span className="grow" />
+            <button className="btn small" onClick={() => move(1, true)} disabled={!stats.pending}>
+              Next to review <Key>N</Key>
+            </button>
+            <button className="btn small" onClick={exportProfile} disabled={problems.length > 0} title="Download the confirmed fields as JSON">
+              Export confirmed
+            </button>
+            <span className="progress" aria-hidden="true">
+              <span style={{ width: pct(stats.verified), background: 'var(--ok)' }} />
+              <span style={{ width: pct(stats.rejected), background: 'var(--bad)' }} />
             </span>
           </div>
           <div className="pane-body fields">
-            {groups.map((g) => (
-              <div key={g.name}>
+            {refs.length > 0 && (
+              <p className="intro">
+                Tick what was read correctly. An application uses only what is ticked, word for word. Press any text to see where it came from, or to
+                change or remove it.
+              </p>
+            )}
+            {outline.map((s) => (
+              <div className="group" key={s.key} style={{ ['--dot' as string]: DOT[s.kind] }}>
                 <div className="group-head">
-                  <h3 style={{ ['--dot' as string]: DOT[g.kind] }}>{g.name}</h3>
-                  {g.refs.some((r) => r.field.status === 'pending') && (
-                    <button className="btn small ghost" onClick={() => verifyGroup(g.refs)}>
-                      Confirm all
-                    </button>
-                  )}
+                  <Tick refs={s.refs} label={`Confirm all of ${s.title}`} onToggle={() => tick(s.refs)} />
+                  <h3>{s.title}</h3>
                 </div>
-                {g.refs.map((r) => (
-                  <FieldRow
-                    key={r.field.id}
-                    r={r}
-                    active={r.field.id === activeId}
-                    editing={r.field.id === editingId}
-                    onFocus={() => setActiveId(r.field.id)}
-                    onStatus={(s) => setStatus(r, s)}
-                    onEdit={() => setEditingId(r.field.id)}
-                    onSave={(value) => {
-                      setEditingId(null);
-                      if (value !== null && value.trim() && value.trim() !== r.field.value) {
-                        patch(r, { value: value.trim(), origin: 'user', spans: [], status: 'verified' });
-                      }
-                    }}
-                  />
+                {s.entries.map((entry) => (
+                  <div className="entry" key={entry.key}>
+                    {entry.lines.map((l) => (
+                      <div className={`line ${l.shape}${tickOf(l.refs) === 'mixed' ? ' mixed' : ''}`} key={l.key}>
+                        <Tick
+                          refs={l.refs}
+                          label={`Confirm ${l.name}`}
+                          onToggle={() => {
+                            setActiveId((l.refs.find((r) => r.field.status !== 'rejected') ?? l.refs[0]).field.id);
+                            tick(l.refs);
+                          }}
+                        />
+                        {l.label && <span className="line-label">{l.label}</span>}
+                        <div className="line-body">
+                          {l.refs.map((r, i) => (
+                            <Fragment key={r.field.id}>
+                              {i > 0 && <span className="sep">{between(l.refs[i - 1], r)}</span>}
+                              <FieldText r={r} active={r.field.id === activeId} editing={r.field.id === editingId} onFocus={() => setActiveId(r.field.id)} onSave={(value) => save(r, value)} />
+                            </Fragment>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 ))}
               </div>
             ))}
             {!refs.length && <div className="empty">Nothing could be read from this file. Try the Text view to see what was extracted.</div>}
           </div>
+          {activeRef && <FieldBar r={activeRef} onStatus={(s) => setStatus(activeRef, s)} onEdit={() => setEditingId(activeRef.field.id)} />}
         </section>
       </div>
     </main>
   );
 }
 
-function FieldRow(props: {
-  r: FieldRef;
-  active: boolean;
-  editing: boolean;
-  onFocus: () => void;
-  onStatus: (s: Field['status']) => void;
-  onEdit: () => void;
-  onSave: (value: string | null) => void;
-}) {
-  const { r, active, editing, onFocus, onStatus, onEdit, onSave } = props;
-  const f = r.field;
-  const conf = f.confidence >= 0.85 ? 'hi' : f.confidence >= 0.6 ? 'mid' : 'lo';
-  const short = r.label.includes(' · ') ? r.label.split(' · ').slice(1).join(' · ') : r.label;
+/** A key that does what the button beside it does. It is for the eye only: the button is named without it. */
+const Key = ({ children }: { children: string }) => (
+  <span className="kbd" aria-hidden="true">
+    {children}
+  </span>
+);
+
+/** What stands between two fields on one line. None of it belongs to a field. */
+function between(before: FieldRef, after: FieldRef): string {
+  if (before.path[2] === 'category') return ' ';
+  if (before.path[0] === 'experience' && before.path[2] === 'title' && after.path[2] === 'company') return ' at ';
+  return ' · ';
+}
+
+function Tick({ refs, label, onToggle }: { refs: FieldRef[]; label: string; onToggle: () => void }) {
+  const state = tickOf(refs);
   return (
-    <div className={`field${active ? ' active' : ''}${f.status === 'rejected' ? ' rejected' : ''}`} data-field={f.id} onClick={onFocus}>
-      <div className="label">
-        <span className={`conf ${conf}`} title={conf === 'hi' ? 'Confident' : conf === 'mid' ? 'Worth a look' : 'Check this one'} />
-        {short}
-        {f.origin === 'user' && <span className="tag-user" title="You typed this; it doesn't come from the file">typed</span>}
-      </div>
-      <div className="value">
+    <input
+      type="checkbox"
+      className="tick"
+      aria-label={label}
+      title={state === 'mixed' ? 'Partly confirmed. Tick to confirm the rest.' : state === 'none' ? 'Removed' : label}
+      checked={state === 'on'}
+      disabled={state === 'none'}
+      ref={(el) => {
+        if (el) el.indeterminate = state === 'mixed';
+      }}
+      onChange={onToggle}
+    />
+  );
+}
+
+/** One field in the outline: its words, which can be pressed to choose it. */
+function FieldText(props: { r: FieldRef; active: boolean; editing: boolean; onFocus: () => void; onSave: (value: string | null) => void }) {
+  const { r, active, editing, onFocus, onSave } = props;
+  const f = r.field;
+  const unsure = f.status === 'pending' && f.origin === 'source' && f.confidence < UNSURE;
+  const cls = ['field', f.status, active && 'active', editing && 'editing', r.path[2] === 'category' && 'cat'].filter(Boolean).join(' ');
+  return (
+    <span className={cls} data-field={f.id} title={editing ? undefined : r.label} onClick={onFocus} {...(editing ? {} : { role: 'button', tabIndex: 0, 'aria-current': active || undefined, onFocus })}>
+      {unsure && <span className="conf" title="Check this one" />}
+      <span className="value">
         {editing ? (
           <textarea
             autoFocus
+            aria-label={r.label}
             defaultValue={f.value}
             onBlur={(e) => onSave(e.target.value)}
             onKeyDown={(e) => {
@@ -380,18 +420,42 @@ function FieldRow(props: {
         ) : (
           f.value
         )}
-      </div>
-      <div className="actions">
-        <button className="v" aria-pressed={f.status === 'verified'} aria-label="Confirm" title="Confirm (V)" onClick={(e) => (e.stopPropagation(), onFocus(), onStatus('verified'))}>
-          ✓
+      </span>
+      {f.origin === 'user' && (
+        <span className="tag-user" title="You typed this; it doesn't come from the file">
+          typed
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** Under the outline: which field is chosen, how it stands, and what can be done with it. */
+function FieldBar({ r, onStatus, onEdit }: { r: FieldRef; onStatus: (s: Field['status']) => void; onEdit: () => void }) {
+  const f = r.field;
+  const stands = f.status === 'verified' ? 'Confirmed' : f.status === 'rejected' ? 'Removed' : 'To review';
+  const note = f.origin === 'user' ? 'You typed this' : f.status !== 'pending' || f.confidence >= SURE ? null : f.confidence < UNSURE ? 'Check this one' : 'Worth a look';
+  return (
+    <div className="pane-foot field-bar" role="group" aria-label="Chosen field">
+      <span className="field-bar-what" aria-live="polite">
+        <strong>{r.label}</strong>
+        <span className={f.status}>{stands}</span>
+        {note && <span className={f.origin === 'user' ? undefined : 'warn'}>{note}</span>}
+      </span>
+      <span className="field-bar-actions">
+        <span className="keys">
+          <Key>J</Key> <Key>K</Key> move
+        </span>
+        <button className="btn small v" aria-pressed={f.status === 'verified'} onClick={() => onStatus('verified')}>
+          Confirm <Key>V</Key>
         </button>
-        <button className="r" aria-pressed={f.status === 'rejected'} aria-label="Remove" title="Remove (X)" onClick={(e) => (e.stopPropagation(), onFocus(), onStatus('rejected'))}>
-          ✕
+        <button className="btn small r" aria-pressed={f.status === 'rejected'} onClick={() => onStatus('rejected')}>
+          Remove <Key>X</Key>
         </button>
-        <button aria-label="Edit" title="Type a correction (E)" onClick={(e) => (e.stopPropagation(), onFocus(), onEdit())}>
-          ✎
+        <button className="btn small" onClick={onEdit}>
+          Edit <Key>E</Key>
         </button>
-      </div>
+      </span>
     </div>
   );
 }

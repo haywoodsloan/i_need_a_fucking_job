@@ -2,7 +2,7 @@
  * The resume page: adding a resume, then confirming, removing or correcting each thing that was read from it.
  * The rule under all of it is that a field is either the exact words of the file or words the user typed.
  */
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { IDBFactory } from 'fake-indexeddb';
 import { useState } from 'react';
@@ -40,10 +40,22 @@ function open(initial: ParsedResume | null = null) {
 const fileInput = () => document.querySelector<HTMLInputElement>('input[type="file"]')!;
 const fields = () => within(screen.getByRole('region', { name: 'Extracted fields' }));
 const rows = () => [...document.querySelectorAll<HTMLElement>('.field')];
+/** A field in the outline: its words, as they stand on the page. */
 const row = (value: string) => {
   const found = rows().find((r) => r.querySelector('.value')?.textContent === value);
   if (!found) throw new Error(`No field on the page has the value "${value}"`);
   return found;
+};
+/** The line a field stands on, with its tick and whatever else is on the line. */
+const line = (value: string) => row(value).closest<HTMLElement>('.line')!;
+const tick = (value: string) => within(line(value)).getByRole<HTMLInputElement>('checkbox');
+/** Under the outline: the field that is chosen, and the buttons that act on it. */
+const bar = () => screen.getByRole('group', { name: 'Chosen field' });
+type User = ReturnType<typeof userEvent.setup>;
+/** Chooses a field by pressing its words, then presses one of the buttons under the outline. */
+const choose = async (user: User, value: string, button: 'Confirm' | 'Remove' | 'Edit') => {
+  await user.click(row(value));
+  await user.click(within(bar()).getByRole('button', { name: button }));
 };
 const active = () => document.querySelector('.field.active .value')?.textContent;
 const field = (resume: ParsedResume, label: string) => listFields(resume).find((f) => f.label === label)!.field;
@@ -64,9 +76,10 @@ describe('adding a resume', () => {
     const total = listFields(current()).length;
     expect(screen.getByText(`0 of ${total} reviewed`)).toBeInTheDocument();
     expect(screen.getByText('Every field matches the source word for word')).toBeInTheDocument();
-    expect(row('Jordan A. Rivera')).toHaveTextContent('Name');
-    expect(row('jordan.rivera@example.com')).toHaveTextContent('Email');
-    expect(fields().getByRole('heading', { name: 'Experience 1' })).toBeInTheDocument();
+    expect(line('Jordan A. Rivera')).toHaveTextContent('Name');
+    expect(line('jordan.rivera@example.com')).toHaveTextContent('Email');
+    expect(fields().getByRole('heading', { name: 'Experience' })).toBeInTheDocument();
+    expect(fields().getAllByRole('checkbox').some((box) => (box as HTMLInputElement).checked)).toBe(false);
     expect(checkIntegrity(current())).toEqual([]);
     expect(current().source.sha256).toMatch(/^[0-9a-f]{64}$/);
   });
@@ -101,39 +114,68 @@ describe('adding a resume', () => {
 });
 
 describe('reviewing what was read', () => {
-  it('confirms a field, and takes the confirmation back when asked again', async () => {
+  it('confirms a line with its tick, and takes the confirmation back when the tick is taken out', async () => {
     const { user, current } = open(parsedText());
-    const name = row('Jordan A. Rivera');
-    const confirm = within(name).getByRole('button', { name: 'Confirm' });
+    const name = tick('Jordan A. Rivera');
+    expect(name).toHaveAccessibleName('Confirm Name');
 
-    await user.click(confirm);
-    expect(confirm).toHaveAttribute('aria-pressed', 'true');
+    await user.click(name);
+    expect(name).toBeChecked();
     expect(field(current(), 'Name').status).toBe('verified');
     expect(screen.getByText(/^1 of \d+ reviewed$/)).toBeInTheDocument();
+    // The line that was ticked is the one the buttons under the outline are about.
+    expect(active()).toBe('Jordan A. Rivera');
+
+    await user.click(name);
+    expect(name).not.toBeChecked();
+    expect(field(current(), 'Name').status).toBe('pending');
+  });
+
+  it('says under the outline which field is chosen and how it stands, and confirms it from there', async () => {
+    const { user, current } = open(parsedText());
+    await user.click(row('jordan.rivera@example.com'));
+    expect(row('jordan.rivera@example.com')).toHaveAttribute('aria-current', 'true');
+    expect(bar()).toHaveTextContent('Email');
+    expect(bar()).toHaveTextContent('To review');
+
+    const confirm = within(bar()).getByRole('button', { name: 'Confirm' });
+    await user.click(confirm);
+    expect(confirm).toHaveAttribute('aria-pressed', 'true');
+    expect(bar()).toHaveTextContent('Confirmed');
+    expect(field(current(), 'Email').status).toBe('verified');
+    expect(tick('jordan.rivera@example.com')).toBeChecked();
 
     await user.click(confirm);
     expect(confirm).toHaveAttribute('aria-pressed', 'false');
-    expect(field(current(), 'Name').status).toBe('pending');
+    expect(field(current(), 'Email').status).toBe('pending');
   });
 
   it('removes a field, which then counts as reviewed and is struck out', async () => {
     const { user, current } = open(parsedText());
-    const headline = row('Senior Software Engineer');
-    await user.click(within(headline).getByRole('button', { name: 'Remove' }));
+    await choose(user, 'Senior Software Engineer', 'Remove');
 
     expect(field(current(), 'Headline').status).toBe('rejected');
-    expect(headline).toHaveClass('rejected');
+    expect(row('Senior Software Engineer')).toHaveClass('rejected');
+    expect(bar()).toHaveTextContent('Removed');
+    expect(within(bar()).getByRole('button', { name: 'Remove' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText(/^1 of \d+ reviewed$/)).toBeInTheDocument();
+    // Nothing is left on the line to confirm, so its tick cannot be set.
+    expect(tick('Senior Software Engineer')).toBeDisabled();
+
+    // Pressed again, the button puts the field back.
+    await user.click(within(bar()).getByRole('button', { name: 'Remove' }));
+    expect(field(current(), 'Headline').status).toBe('pending');
+    expect(tick('Senior Software Engineer')).toBeEnabled();
   });
 
-  it('confirms a whole group at once, leaving what was removed as it is', async () => {
+  it('confirms a whole section at once, leaving what was removed as it is', async () => {
     const { user, current } = open(parsedText());
-    await user.click(within(row('(512) 555-0142')).getByRole('button', { name: 'Remove' }));
-    const contact = fields().getByRole('heading', { name: 'Contact' }).parentElement!;
-    await user.click(within(contact).getByRole('button', { name: 'Confirm all' }));
+    await choose(user, '(512) 555-0142', 'Remove');
+    const all = fields().getByRole<HTMLInputElement>('checkbox', { name: 'Confirm all of Contact' });
+    await user.click(all);
 
-    const statuses = listFields(current()).filter((f) => f.group === 'Contact').map((f) => [f.label, f.field.status]);
-    expect(statuses).toEqual([
+    const statuses = () => listFields(current()).filter((f) => f.group === 'Contact').map((f) => [f.label, f.field.status]);
+    expect(statuses()).toEqual([
       ['Name', 'verified'],
       ['Headline', 'verified'],
       ['Email', 'verified'],
@@ -143,15 +185,21 @@ describe('reviewing what was read', () => {
       ['Link 2', 'verified'],
     ]);
     expect(listFields(current()).filter((f) => f.group !== 'Contact').every((f) => f.field.status === 'pending')).toBe(true);
-    // Nothing is left to confirm in the group, so the button goes.
-    expect(within(contact).queryByRole('button', { name: 'Confirm all' })).not.toBeInTheDocument();
+    // Nothing is left to confirm in the section, so its tick is set, and so is the tick of each line that is kept.
+    expect(all).toBeChecked();
+    expect(tick('Jordan A. Rivera')).toBeChecked();
+
+    // Taken out again, the tick takes back the confirmations and nothing else.
+    await user.click(all);
+    expect(all).not.toBeChecked();
+    expect(statuses().map(([, status]) => status)).toEqual(['pending', 'pending', 'pending', 'rejected', 'pending', 'pending', 'pending']);
   });
 
   it('shows how far the review has come, and goes to the next field that still needs it', async () => {
     const { user, current } = open(parsedText());
     const total = listFields(current()).length;
-    await user.click(within(row('Jordan A. Rivera')).getByRole('button', { name: 'Confirm' }));
-    await user.click(within(row('Senior Software Engineer')).getByRole('button', { name: 'Remove' }));
+    await user.click(tick('Jordan A. Rivera'));
+    await choose(user, 'Senior Software Engineer', 'Remove');
 
     expect(screen.getByText(`2 of ${total} reviewed`)).toBeInTheDocument();
     expect(screen.getByTitle(`1 confirmed, 1 removed, ${total - 2} to review`)).toBeInTheDocument();
@@ -159,6 +207,82 @@ describe('reviewing what was read', () => {
     await user.click(row('Jordan A. Rivera'));
     await user.click(screen.getByRole('button', { name: /Next to review/ }));
     expect(active()).toBe('jordan.rivera@example.com');
+  });
+});
+
+describe('the outline of what was read', () => {
+  it('lays a job out the way a resume does: what and where on one line, when under it, then the bullets', () => {
+    open(parsedText());
+    expect(line('Globex Corporation')).toHaveTextContent('Senior Software Engineer at Globex Corporation');
+    expect(line('Jan 2021 – Present')).toHaveTextContent('Austin, TX · Jan 2021 – Present');
+    expect(line('Designed the idempotency layer used by every payment endpoint.').querySelectorAll('.field')).toHaveLength(1);
+    // The words between two fields are the page's, and belong to no field.
+    expect(rows().map((r) => r.querySelector('.value')!.textContent)).toEqual(listFields(parsedText()).map((f) => f.field.value));
+  });
+
+  it('puts a group of skills on one line, and the links on one line', () => {
+    open(parsedText());
+    expect(line('Go')).toHaveTextContent('Languages Go · Python · TypeScript · SQL');
+    expect(line('github.com/jrivera')).toHaveTextContent('Linkslinkedin.com/in/jordanrivera · github.com/jrivera');
+    expect(row('Python')).toHaveAttribute('title', 'Skills · Languages · 2');
+  });
+
+  it('confirms everything on a line with one tick, except what was removed from it', async () => {
+    const { user, current } = open(parsedText());
+    const statuses = () => listFields(current()).filter((f) => f.group === 'Skills · Languages').map((f) => f.field.status);
+    await choose(user, 'Python', 'Remove');
+    const languages = tick('Go');
+    expect(languages).toHaveAccessibleName('Confirm Skills · Languages');
+
+    await user.click(languages);
+    expect(statuses()).toEqual(['verified', 'verified', 'rejected', 'verified', 'verified']);
+    expect(languages).toBeChecked();
+    expect(listFields(current()).filter((f) => f.group !== 'Skills · Languages').every((f) => f.field.status === 'pending')).toBe(true);
+
+    await user.click(languages);
+    expect(statuses()).toEqual(['pending', 'pending', 'rejected', 'pending', 'pending']);
+  });
+
+  it('shows a line that is confirmed in part as neither ticked nor empty, and the tick confirms the rest', async () => {
+    const { user, current } = open(parsedText());
+    await choose(user, 'Globex Corporation', 'Confirm');
+    const head = tick('Globex Corporation');
+    expect(head).toHaveAccessibleName('Confirm Experience 1 · Title and Company');
+    expect(head.indeterminate).toBe(true);
+    expect(head).not.toBeChecked();
+    expect(line('Globex Corporation')).toHaveClass('mixed');
+    expect(fields().getByRole<HTMLInputElement>('checkbox', { name: 'Confirm all of Experience' }).indeterminate).toBe(true);
+
+    await user.click(head);
+    expect(head.indeterminate).toBe(false);
+    expect(head).toBeChecked();
+    expect(field(current(), 'Experience 1 · Title').status).toBe('verified');
+    expect(field(current(), 'Experience 1 · Company').status).toBe('verified');
+  });
+
+  it('marks a field the parser was not sure of, until it is reviewed', async () => {
+    const resume = parsedText();
+    const company = listFields(resume).find((f) => f.label === 'Experience 2 · Company')!;
+    const { user } = open(updateField(updateField(resume, company.path, { confidence: 0.4 }), ['contact', 'location'], { confidence: 0.7 }));
+    const marks = () => [...document.querySelectorAll<HTMLElement>('.fields .conf')];
+    expect(marks()).toHaveLength(1);
+    expect(marks()[0]).toHaveAttribute('title', 'Check this one');
+    expect(marks()[0].closest('.field')).toHaveAttribute('data-field', company.field.id);
+
+    // Something in between is said under the outline when the field is chosen, and not marked in it.
+    await user.click(row('Austin, TX'));
+    expect(bar()).toHaveTextContent('Worth a look');
+    await user.click(marks()[0].closest<HTMLElement>('.field')!);
+    expect(bar()).toHaveTextContent('Check this one');
+
+    await user.click(within(bar()).getByRole('button', { name: 'Confirm' }));
+    expect(marks()).toHaveLength(0);
+    expect(bar()).not.toHaveTextContent('Check this one');
+  });
+
+  it('says in a sentence what a tick means', () => {
+    open(parsedText());
+    expect(screen.getByText(/An application uses only what is ticked, word for word\./)).toBeInTheDocument();
   });
 });
 
@@ -195,6 +319,36 @@ describe('reviewing with the keyboard', () => {
     expect(active()).toBe(all[0].field.value);
   });
 
+  it('goes on working from a tick, where Enter and the space bar are the tick\'s own', async () => {
+    const { user, current } = open(parsedText());
+    await user.click(tick('jordan.rivera@example.com'));
+    expect(tick('jordan.rivera@example.com')).toHaveFocus();
+    expect(active()).toBe('jordan.rivera@example.com');
+
+    await user.keyboard('j');
+    expect(active()).toBe('(512) 555-0142');
+    await user.keyboard('{Enter}');
+    expect(field(current(), 'Phone').status).toBe('pending');
+    await user.keyboard('x');
+    expect(field(current(), 'Phone').status).toBe('rejected');
+  });
+
+  it('reaches every field with Tab, confirms the one in focus with the space bar, and takes the focus along', async () => {
+    const { user, current } = open(parsedText());
+    // As Tab does when it arrives at the field.
+    act(() => row('jordan.rivera@example.com').focus());
+    expect(active()).toBe('jordan.rivera@example.com');
+
+    await user.keyboard(' ');
+    expect(field(current(), 'Email').status).toBe('verified');
+    expect(active()).toBe('(512) 555-0142');
+    expect(row('(512) 555-0142')).toHaveFocus();
+
+    await user.keyboard('{Enter}');
+    expect(field(current(), 'Phone').status).toBe('verified');
+    expect(row('Austin, TX')).toHaveFocus();
+  });
+
   it('leaves the keys alone while a correction is being typed, or with Ctrl held', async () => {
     const { user, current } = open(parsedText());
     await user.keyboard('{Control>}v{/Control}');
@@ -213,13 +367,15 @@ describe('reviewing with the keyboard', () => {
 describe('correcting a field', () => {
   it('takes what the user types as the user\'s own words, marked as typed', async () => {
     const { user, current } = open(parsedText());
-    await user.click(within(row('Senior Software Engineer')).getByRole('button', { name: 'Edit' }));
+    await choose(user, 'Senior Software Engineer', 'Edit');
     const box = screen.getByRole('textbox');
     await user.clear(box);
     await user.type(box, '  Staff Engineer  {Enter}');
 
     expect(field(current(), 'Headline')).toMatchObject({ value: 'Staff Engineer', origin: 'user', spans: [], status: 'verified' });
     expect(row('Staff Engineer')).toHaveTextContent('typed');
+    expect(bar()).toHaveTextContent('You typed this');
+    expect(tick('Staff Engineer')).toBeChecked();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     // Typed words are not held to the file, so the resume still passes.
     expect(screen.getByText('Every field matches the source word for word')).toBeInTheDocument();
@@ -228,11 +384,11 @@ describe('correcting a field', () => {
 
   it('saves when the box is left, and changes nothing with Escape', async () => {
     const { user, current } = open(parsedText());
-    await user.click(within(row('Austin, TX')).getByRole('button', { name: 'Edit' }));
+    await choose(user, 'Austin, TX', 'Edit');
     await user.type(screen.getByRole('textbox'), ' (remote){Escape}');
     expect(field(current(), 'Location')).toMatchObject({ value: 'Austin, TX', origin: 'source' });
 
-    await user.click(within(row('Austin, TX')).getByRole('button', { name: 'Edit' }));
+    await choose(user, 'Austin, TX', 'Edit');
     await user.type(screen.getByRole('textbox'), ' (remote)');
     await user.click(screen.getByText('What we read'));
     expect(field(current(), 'Location')).toMatchObject({ value: 'Austin, TX (remote)', origin: 'user' });
@@ -240,11 +396,11 @@ describe('correcting a field', () => {
 
   it('does not count an unchanged or emptied box as a correction', async () => {
     const { user, current } = open(parsedText());
-    await user.click(within(row('Jordan A. Rivera')).getByRole('button', { name: 'Edit' }));
+    await choose(user, 'Jordan A. Rivera', 'Edit');
     await user.keyboard('{Enter}');
     expect(field(current(), 'Name')).toMatchObject({ value: 'Jordan A. Rivera', origin: 'source', status: 'pending' });
 
-    await user.click(within(row('Jordan A. Rivera')).getByRole('button', { name: 'Edit' }));
+    await choose(user, 'Jordan A. Rivera', 'Edit');
     await user.clear(screen.getByRole('textbox'));
     await user.keyboard('{Enter}');
     expect(field(current(), 'Name')).toMatchObject({ value: 'Jordan A. Rivera', origin: 'source' });
@@ -293,7 +449,7 @@ describe('the resume beside the fields', () => {
     // In this resume only the joining word of "B.S. in Computer Science" belongs to no field.
     expect(words()).toEqual(['in']);
 
-    await user.click(within(row('Senior Software Engineer')).getByRole('button', { name: 'Edit' }));
+    await choose(user, 'Senior Software Engineer', 'Edit');
     await user.clear(screen.getByRole('textbox'));
     await user.type(screen.getByRole('textbox'), 'Staff Engineer{Enter}');
 
@@ -347,7 +503,7 @@ describe('a resume that fails the word-for-word check', () => {
 
   it('says how many fields differ and which, and cannot be exported', () => {
     open(tampered());
-    const warning = screen.getByText('1 fields differ from the source');
+    const warning = screen.getByText('1 field differs from the source');
     expect(warning).toHaveAttribute('title', 'Experience 1 · Title: Value differs from source text "Senior Software Engineer"');
     expect(screen.getByRole('button', { name: 'Export confirmed' })).toBeDisabled();
   });
@@ -363,8 +519,8 @@ describe('exporting, replacing and removing', () => {
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
       names.push(this.download);
     });
-    await user.click(within(row('Jordan A. Rivera')).getByRole('button', { name: 'Confirm' }));
-    await user.click(within(row('(512) 555-0142')).getByRole('button', { name: 'Remove' }));
+    await user.click(tick('Jordan A. Rivera'));
+    await choose(user, '(512) 555-0142', 'Remove');
 
     await user.click(screen.getByRole('button', { name: 'Export confirmed' }));
 
@@ -378,24 +534,26 @@ describe('exporting, replacing and removing', () => {
   it('asks before removing the resume, and keeps it when the answer is no', async () => {
     const { user, current } = open(parsedText());
     const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    await user.click(screen.getByRole('button', { name: 'Remove', description: '' }));
+    // The button beside the name of the file removes the resume. The one under the outline removes a field.
+    const removeResume = () => within(screen.getByRole('region', { name: 'Original resume' })).getByRole('button', { name: 'Remove' });
+    await user.click(removeResume());
     expect(ask).toHaveBeenCalledWith('Remove this resume from this browser?');
     expect(current()).not.toBeNull();
 
     ask.mockReturnValue(true);
-    await user.click(screen.getByRole('button', { name: 'Remove', description: '' }));
+    await user.click(removeResume());
     expect(await screen.findByRole('heading', { name: 'Add your resume' })).toBeInTheDocument();
     expect(current()).toBeNull();
   });
 
   it('replaces the resume with another file, starting its review afresh', async () => {
     const { user, current } = open(parsedText());
-    await user.click(within(row('Jordan A. Rivera')).getByRole('button', { name: 'Confirm' }));
+    await user.click(tick('Jordan A. Rivera'));
 
     await user.upload(fileInput(), textFile('Sam Okafor\nsam.okafor@example.com\n\nSKILLS\nSQL, Python', 'sam-okafor.txt'));
 
     expect(await screen.findByText('sam-okafor.txt')).toBeInTheDocument();
-    expect(row('Sam Okafor')).toHaveTextContent('Name');
+    expect(line('Sam Okafor')).toHaveTextContent('Name');
     expect(screen.getByText(/^0 of \d+ reviewed$/)).toBeInTheDocument();
     expect(current().source.fileName).toBe('sam-okafor.txt');
     expect(screen.queryByText('Jordan A. Rivera')).not.toBeInTheDocument();
@@ -449,7 +607,7 @@ describe('a PDF resume', () => {
     expect(active()).toBe('sam.okafor@example.com');
     expect(highlight('Email')).toHaveClass('active');
 
-    await user.click(within(row('sam.okafor@example.com')).getByRole('button', { name: 'Remove' }));
+    await choose(user, 'sam.okafor@example.com', 'Remove');
     expect(highlight('Email')).toBeNull();
   });
 });

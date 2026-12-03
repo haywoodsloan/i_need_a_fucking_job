@@ -21,6 +21,47 @@ The shape of an entry:
 **Commits:** short hashes, when the entry is written after them.
 ```
 
+## 2026-12-03: The resume review reads like the resume, with a tick for each line
+
+**Asked for:** Sloan: "The way the resume upload shows all the data it parses is way too bulky and not clear,
+refine this".
+
+**Changed:**
+
+- **What was read from a resume is an outline, not a table**
+  ([0023](decisions/0023-the-resume-review-is-an-outline-to-tick.md)). A job is its title and employer on one
+  line, place and dates on the next, then its bullets. A group of skills is one line, and so are the links. Before,
+  every field had a row of its own with a name in front and three buttons behind, under headings like
+  "Experience 1". A made-up one-page resume of 51 fields took 3,137 pixels of list on a desktop, which is 4.8
+  screens. It now takes 1,210, which is 1.8. On a phone it went from 19.5 screens to 5.4.
+- **Each line has a tick, and each section has one for all of its lines.** That is how something is confirmed
+  with the pointer. The three buttons on every row are gone. Pressing the words of a field chooses it, and a bar
+  under the outline says which field that is and how it stands, with Confirm, Remove and Edit. The keys are the
+  ones from before.
+- **The bar over the two panes is gone.** What was in it stands where it belongs: the file's name, Replace and
+  Remove at the head of the file, the count and "Next to review" at the head of the outline, with the progress
+  drawn along the line under that heading. The two sentences about the text are one quiet line under the file.
+- **A sentence over the outline says what a tick means:** an application uses only what is ticked, word for word.
+  The page had not said that anywhere.
+- **A field is marked for a look only where the parser was guessing** (a confidence under 0.6). Before, every row
+  had a dot, and nearly all of them were green.
+- **For the code:** `src/ui/resumeOutline.ts` is new and says which fields share a line. The model, the parser and
+  what leaves through `toApplicationProfile` did not change. [resume-model.md](resume-model.md#review-screen)
+  describes the screen.
+
+**Found on the way:**
+
+- The page said "1 fields differ from the source". It now says "1 field differs".
+- The keys stopped at anything that is an `input`. With a tick on every line that would have meant that J and K
+  do nothing right after a tick was pressed. The keys now stop only at a box that is typed in, and Enter and the
+  space bar are left to a tick or a button that has the focus.
+- The Page and Text buttons were the last pills in the app
+  ([0018](decisions/0018-search-options-are-fields-and-lists-not-pills.md) had left them). They are one switch
+  now, and the pill styles are deleted.
+
+**Left open:** the pictures and the measurements are of a made-up resume. Sloan's own resume has not been through
+the new screen: a resume stays in the browser it was added in, so that is for Sloan to look at.
+
 ## 2026-11-26: The tracker runs on Sloan's computer, and a test that depended on timing is fixed
 
 **Asked for:** nothing new. Sloan was asked with a card, "Put the application tracker on main and set it up on

@@ -126,7 +126,7 @@ More in [applications.md](applications.md).
 | `src/ui/SearchPage.tsx`, `SettingsPanel.tsx` | Search, results, a posting with "Save to applications", and the settings behind the gear. |
 | `src/ui/ApplicationsPage.tsx` | The list of applications, and one application: what is left for the user, every answer with who wrote it, notes and history. |
 | `src/ui/controls.tsx` | The controls those two share: a field with a list to tick, a section that folds away. Search options are built from these and never as pills ([0018](decisions/0018-search-options-are-fields-and-lists-not-pills.md)). |
-| `src/ui/ResumePage.tsx` | Adding a resume and reviewing its fields against the original. |
+| `src/ui/ResumePage.tsx`, `resumeOutline.ts` | Adding a resume and reviewing what was read against the original. The second file says which fields stand together on a line ([0023](decisions/0023-the-resume-review-is-an-outline-to-tick.md)). |
 | `src/ui/SignInPages.tsx`, `AccountPage.tsx`, `AccountForms.tsx` | The account pages. |
 | `src/ui/sanitize.ts` | The barrier between a job site's HTML and the page. |
 | `src/ui/hooks.ts`, `src/lib/storage.ts` | The address after the `#`, and what is kept in the browser. |

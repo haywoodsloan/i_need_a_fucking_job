@@ -341,13 +341,25 @@ describe('the built app in a browser', () => {
     });
     expect(await page.locator('.pdf-page .hl').count()).toBeGreaterThan(10);
 
-    await fields.locator('.field', { hasText: RESUME.name }).getByRole('button', { name: 'Confirm' }).click();
+    // Under the real stylesheet a job reads as it does on a resume: what and where side by side on one line. The
+    // ticks stand in one column. And a resume this short is in view whole, with nothing to scroll.
+    const jobLine = fields.locator('.line', { hasText: RESUME.title });
+    expect(await jobLine.innerText()).toBe(`${RESUME.title} at ${RESUME.company}`);
+    const tops = await jobLine.locator('.field').evaluateAll((both) => both.map((f) => Math.round(f.getBoundingClientRect().top)));
+    expect(tops).toEqual([tops[0], tops[0]]);
+    const tickLefts = await fields.locator('.line .tick').evaluateAll((ticks) => [...new Set(ticks.map((t) => Math.round(t.getBoundingClientRect().left)))]);
+    expect(tickLefts).toHaveLength(1);
+    const { whole, inView } = await fields.locator('.pane-body').evaluate((el) => ({ whole: el.scrollHeight, inView: el.clientHeight }));
+    expect(whole).toBeLessThanOrEqual(inView);
+
+    const nameTick = fields.locator('.line', { hasText: RESUME.name }).getByRole('checkbox');
+    await nameTick.check();
     await shown(page.getByText(/^1 of \d+ reviewed$/));
 
     // The resume and its file are kept in this browser (and nowhere else), so a reload brings both back.
     await page.reload();
     await shown(page.getByText(/^1 of \d+ reviewed$/));
-    expect(await fields.locator('.field', { hasText: RESUME.name }).getByRole('button', { name: 'Confirm' }).getAttribute('aria-pressed')).toBe('true');
+    expect(await nameTick.isChecked()).toBe(true);
     await page.waitForFunction(() => (document.querySelector<HTMLCanvasElement>('.pdf-page canvas')?.width ?? 0) > 100);
 
     expect(v.problems).toEqual([]);
