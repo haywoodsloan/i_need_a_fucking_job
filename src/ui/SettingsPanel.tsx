@@ -11,7 +11,7 @@ interface Props {
   onClose: () => void;
 }
 
-type SectionId = 'boards' | 'companies' | 'direct' | 'server';
+type SectionId = 'boards' | 'companies' | 'server';
 
 /** What the search server said when asked whether it is there. Nothing is asked while no server is set. */
 type ServerCheck = { health: Health | null; error: string | null };
@@ -121,19 +121,6 @@ export function SettingsPanel({ settings, setSettings, onClose }: Props) {
           </div>
         </Section>
 
-        <Section title="Direct site access" badge="Experimental" summary={settings.allowScraping ? 'On' : 'Off'} {...fold('direct')}>
-          <p>
-            Also read LinkedIn's and Indeed's public, logged-out pages from the search server. This finds more listings, but those sites may
-            block the server at any time. No account is ever used.
-          </p>
-          <div className="options">
-            <label className="option">
-              <input type="checkbox" checked={settings.allowScraping} onChange={(e) => set({ allowScraping: e.target.checked })} />
-              <span className="option-name">Use direct site access when the server supports it</span>
-            </label>
-          </div>
-        </Section>
-
         <Section title="Search server" summary={server.summary} tone={server.tone} {...fold('server')}>
           <ServerFields apiUrl={apiUrl} setApiUrl={(url) => set({ apiUrl: url })} check={check} />
         </Section>
@@ -230,8 +217,7 @@ function ServerFields({ apiUrl, setApiUrl, check }: { apiUrl: string; setApiUrl:
       {error && <div className="notice bad">Can't reach the server: {error}</div>}
       {health && (
         <div className="notice ok">
-          Connected. Google for Jobs: {health.sources.googleJobs ?? 'no key set'} · USAJOBS: {health.sources.usajobs ? 'on' : 'no key set'} · LinkedIn
-          pages: {health.sources.linkedinGuest ? 'on' : 'off'} · Indeed browser: {health.sources.playwright ? 'on' : 'off'}
+          Connected. Google for Jobs: {health.sources.googleJobs ?? 'no key set'} · USAJOBS: {health.sources.usajobs ? 'on' : 'no key set'}
         </div>
       )}
     </>

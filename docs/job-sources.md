@@ -11,17 +11,16 @@ duplicates (same company + title + city) into one posting that lists every board
 | 1 | **Google for Jobs API** (JSearch from OpenWeb Ninja or through RapidAPI, or SerpAPI) | LinkedIn, Indeed, Glassdoor, ZipRecruiter, Dice, Built In, Wellfound, Monster, employer sites | A small free allowance each month, then paid per request. [The key, and what a search costs](#google-for-jobs-the-key-and-what-a-search-costs) has the numbers. | Low. The vendor absorbs scraping risk. Coverage is whatever Google has indexed, which is most but not all listings. |
 | 2 | **ATS public APIs** (Greenhouse, Lever, Ashby, SmartRecruiters, Workday, Amazon Jobs) | Any employer on those systems | Free | Low. These feeds exist so career pages can embed them. |
 | 3 | **USAJOBS API** | All federal postings, filterable by agency (FAA, NASA, VA, …) | Free key | Low. Official API. |
-| 4 | **LinkedIn public pages** (`ENABLE_LINKEDIN_GUEST=1`) | LinkedIn listings beyond what Google indexed | Free | Medium/high. Against LinkedIn's terms, rate-limited per IP, HTML changes without notice. The server says what it is (no browser disguise), sends one request at a time, and stops when LinkedIn refuses it. |
-| 5 | **Headless browser** (`ENABLE_PLAYWRIGHT=1`) | Indeed | Free software, but realistically needs a paid residential proxy | High. Strong bot detection, frequent breakage, against the site's terms. |
 
-Routes 4 and 5 are off unless the server enables them **and** the user turns on "Direct site access" in settings.
-Neither ever logs in or uses anyone's account.
+LinkedIn, Indeed, Glassdoor and ZipRecruiter are reachable only through route 1.
 
-Route 5 is older code (`server/src/indeed.ts`) that hides that it is automated. That goes against the rule this
-project has since settled on ([decisions/0007](decisions/0007-no-bot-check-bypass.md)), so it is not extended, and
-whether to delete it is an open question for Sloan ([status.md](status.md#waiting-on-sloan)).
-
-Glassdoor and ZipRecruiter are reachable only through route 1 today.
+**LinkedIn's and Indeed's own pages are not read.** Two more routes did that until 2026-12-01, behind a setting
+called "Direct site access": LinkedIn's pages for visitors who are not signed in, and Indeed in a browser that hid
+that it was automated. The first worked when it was tried on 2026-11-16, with 30 listings a search. The second was
+never run. Neither was switched on on Sloan's server, both went against the sites' terms, and the second went
+against rule 2. Sloan had them removed, with the setting
+([decisions/0023](decisions/0023-linkedin-and-indeed-are-not-read-directly.md)). Do not bring them back without
+asking.
 
 ## Google for Jobs: the key, and what a search costs
 
@@ -158,7 +157,7 @@ when the one before it could not answer. [fetch-tiers.md](fetch-tiers.md) has th
 
 1. **Cache.** A successful answer is reused for `CACHE_SECONDS` (10 minutes by default), so a second search that
    touches the same company board does not download it again.
-2. **Plain HTTP.** Requests are spaced out per site (a handful at a time, LinkedIn one at a time), retried with
+2. **Plain HTTP.** Requests are spaced out per site (a handful at a time), retried with
    backoff after a dropped connection or a 502/503/504, and retried after a 429 only when the site says when.
 3. **Browser** (optional, `ENABLE_BROWSER_TIER=1`). A standard headless browser for pages that need JavaScript.
 4. **Your own tiers** (optional, `FETCH_TIERS_MODULE`). A plug-in point for tiers you write.
@@ -184,13 +183,11 @@ connection on that date, searching "software engineer" near Austin, TX:
 | Greenhouse, Lever, Ashby, SmartRecruiters, Workday, Amazon Jobs | Working. All 33 catalog companies on these systems resolve. |
 | Workday, on 2026-11-24 | Blocked. In the first search from Sloan's desktop, all eight catalog companies on Workday were answered 429 with a bot check. Nobody has looked into why ([status.md](status.md#known-gaps)). |
 | Company auto-discovery | Working (found Duolingo on Greenhouse from the typed name). |
-| LinkedIn public pages | Working: 30 results per search, full descriptions on open. |
 | Remote OK | Working. |
 | Remotive | Working, but its public feed now carries only about 17 jobs in total. |
 | Google for Jobs through JSearch from OpenWeb Ninja | Working with Sloan's key since 2026-11-24. The first search brought 20 postings in about 4 seconds. Asked without a key, the service answers 401, as the adapter expects. |
 | Google for Jobs through JSearch on RapidAPI, or through SerpAPI | Not yet run: needs a key. The RapidAPI route was moved to `/search-v2` on 2026-11-24 without a live check. |
 | USAJOBS | Not yet run: needs a key. The endpoint is reachable and asks for one. |
-| Indeed headless browser | Not run. |
 
 To re-check, run `cd server && npm run smoke`. It prints one row per source: PASS, EMPTY (the source answered but had
 nothing for that search, with the count for the same search in any city alongside), FAIL, BLOCKED or SKIPPED.

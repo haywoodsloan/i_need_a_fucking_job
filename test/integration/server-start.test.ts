@@ -68,7 +68,7 @@ describe('the server, started as its own process', () => {
     const res = await fetch(`${origin}/api/search`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: origin },
-      body: JSON.stringify({ query: { role: 'pilot' }, settings: { boards: [], companies: [], industries: [], allowScraping: false } }),
+      body: JSON.stringify({ query: { role: 'pilot' }, settings: { boards: [], companies: [], industries: [] } }),
     });
     expect(res.status).toBe(200);
     expect(res.headers.get('access-control-allow-origin')).toBe(origin);

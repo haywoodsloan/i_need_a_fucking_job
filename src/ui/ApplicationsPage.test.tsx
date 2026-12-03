@@ -796,7 +796,7 @@ describe('saving a job from the search results', () => {
 
   /** The search page with one result on it, on a computer whose server answers the tracker as `tracker` says. */
   async function searched(tracker: ReturnType<typeof fakeTracker>, routes: Record<string, Route> = {}) {
-    localStorage.setItem('search-settings:v1', JSON.stringify({ boards: DEFAULT_BOARDS, companies: [], industries: [], allowScraping: false, apiUrl: SERVER }));
+    localStorage.setItem('search-settings:v1', JSON.stringify({ boards: DEFAULT_BOARDS, companies: [], industries: [], apiUrl: SERVER }));
     const search: Record<string, Route> = {
       'POST /api/search': () => ({ jobs: [POSTING], sources: [{ sourceId: 'company:acme', label: 'Acme (greenhouse)', ok: true, count: 1, ms: 120 }] }),
       'GET /api/job': () => ({ descriptionHtml: FULL }),

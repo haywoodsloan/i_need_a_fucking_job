@@ -75,9 +75,6 @@ export default mergeConfig(
           // Run by hand against the live sites, never by the tests (docs/testing.md, "What is not tested").
           'server/src/smoke.ts',
           'server/src/check-catalog.ts',
-          // The older Indeed browser route. It needs a real browser on a real site, and it is not being extended
-          // (docs/decisions/0007-no-bot-check-bypass.md).
-          'server/src/indeed.ts',
         ],
         reporter: ['text-summary', 'html', 'lcov', 'json-summary'],
         reportsDirectory: 'coverage',

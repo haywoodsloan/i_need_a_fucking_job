@@ -32,7 +32,7 @@ const found = (jobs: JobPosting[], sources: SourceStatus[] = [source({ count: jo
 
 /** The page as someone sees it who has a search server set, which is how the app runs locally. */
 function open(routes: Record<string, Route>, resume: Parameters<typeof SearchPage>[0]['resume'] = null) {
-  localStorage.setItem('search-settings:v1', JSON.stringify({ boards: DEFAULT_BOARDS, companies: [], industries: [], allowScraping: false, apiUrl: SERVER }));
+  localStorage.setItem('search-settings:v1', JSON.stringify({ boards: DEFAULT_BOARDS, companies: [], industries: [], apiUrl: SERVER }));
   const server = fakeServer(routes);
   const user = userEvent.setup();
   const page = render(<SearchPage resume={resume} />);
@@ -139,7 +139,7 @@ describe('searching', () => {
     expect(server.calls[0].origin).toBe(SERVER);
     expect(server.calls[0].body).toEqual({
       query: { role: 'software engineer', location: 'Austin, TX', distanceMiles: 50, workplace: ['hybrid'], postedWithinDays: 7 },
-      settings: { boards: DEFAULT_BOARDS, companies: [], industries: [], allowScraping: false },
+      settings: { boards: DEFAULT_BOARDS, companies: [], industries: [] },
     });
   });
 
@@ -271,7 +271,7 @@ describe('the results', () => {
 describe('how the sources did', () => {
   const sources = [
     source({ count: 1 }),
-    source({ sourceId: 'linkedin-guest', label: 'LinkedIn', ok: false, count: 0, blocked: true, error: 'www.linkedin.com turned this server away as automated traffic (999)' }),
+    source({ sourceId: 'company:boeing', label: 'Boeing (workday)', ok: false, count: 0, blocked: true, error: 'boeing.wd1.myworkdayjobs.com turned this server away as automated traffic (429)' }),
     source({ sourceId: 'remoteok', label: 'Remote OK', ok: false, count: 0, error: 'remoteok.com answered 500' }),
     source({ sourceId: 'usajobs', label: 'USAJOBS', ok: false, count: 0, skipped: 'needs USAJOBS_API_KEY on the server' }),
     source({ sourceId: 'company:globex', label: 'Globex (lever)', count: 12, ms: 300 }),
@@ -317,7 +317,7 @@ describe('how the sources did', () => {
     expect(within(report).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Source', 'Result']);
     expect(rows(report)).toEqual([
       ['Remote OK', 'Failed remoteok.com answered 500'],
-      ['LinkedIn', 'Blocked www.linkedin.com turned this server away as automated traffic (999)'],
+      ['Boeing (workday)', 'Blocked boeing.wd1.myworkdayjobs.com turned this server away as automated traffic (429)'],
       ['USAJOBS', 'Off needs USAJOBS_API_KEY on the server'],
       ['Acme (greenhouse)', '1 job'],
       ['Globex (lever)', '12 jobs'],
@@ -351,7 +351,7 @@ describe('how the sources did', () => {
 });
 
 describe('the description of a posting', () => {
-  const partial = job({ id: 'linkedin:4100000001', descriptionHtml: undefined, descriptionText: 'A short summary…', descriptionPartial: true });
+  const partial = job({ id: 'smartrecruiters:Acme:744000012345678', descriptionHtml: undefined, descriptionText: 'A short summary…', descriptionPartial: true });
 
   it('is loaded in full from the server when the search only brought a summary', async () => {
     const full = held<Partial<JobPosting>>();
@@ -361,7 +361,7 @@ describe('the description of a posting', () => {
     const detail = await screen.findByRole('article', { name: 'Software Engineer' });
     expect(within(detail).getByText('A short summary…')).toBeInTheDocument();
     expect(within(detail).getByText('Loading full description…')).toBeInTheDocument();
-    expect(server.sent('GET /api/job')[0].query).toEqual({ id: 'linkedin:4100000001' });
+    expect(server.sent('GET /api/job')[0].query).toEqual({ id: 'smartrecruiters:Acme:744000012345678' });
 
     full.release({ descriptionHtml: '<p>The whole description, <em>all</em> of it.</p>', descriptionText: 'The whole description, all of it.', employmentType: 'Full-time' });
     expect(await within(detail).findByText('The whole description,', { exact: false })).toBeInTheDocument();
@@ -371,11 +371,11 @@ describe('the description of a posting', () => {
   });
 
   it('keeps the summary and says why when the full text cannot be loaded', async () => {
-    const { user } = open({ 'POST /api/search': () => found([partial]), 'GET /api/job': () => Response.json({ error: 'LinkedIn route is disabled on this server' }, { status: 500 }) });
+    const { user } = open({ 'POST /api/search': () => found([partial]), 'GET /api/job': () => Response.json({ error: 'api.smartrecruiters.com answered 404' }, { status: 500 }) });
     await search(user);
 
     const detail = await screen.findByRole('article', { name: 'Software Engineer' });
-    expect(await within(detail).findByText("Couldn't load the full description: LinkedIn route is disabled on this server")).toBeInTheDocument();
+    expect(await within(detail).findByText("Couldn't load the full description: api.smartrecruiters.com answered 404")).toBeInTheDocument();
     expect(within(detail).getByText('A short summary…')).toBeInTheDocument();
   });
 
@@ -440,7 +440,7 @@ describe('with a resume', () => {
 });
 
 describe('the settings', () => {
-  const health = { ok: true, sources: { googleJobs: null, usajobs: false, linkedinGuest: false, playwright: false } };
+  const health = { ok: true, sources: { googleJobs: null, usajobs: false } };
 
   it('open from the gear, close with Escape, and are used by the next search', async () => {
     const { user, server } = open({ 'GET /api/health': () => health, 'POST /api/search': () => found([]) });

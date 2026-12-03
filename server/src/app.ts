@@ -14,7 +14,6 @@
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { aggregate, googleJobsAdapter, type AggregateOptions } from '../../src/jobs/aggregate';
-import type { Adapter } from '../../src/jobs/adapters/common';
 import type { AdapterContext, JobPosting, JobQuery, SearchSettings } from '../../src/jobs/types';
 import { jobDetail } from './detail';
 import { makeDiscover } from './discover';
@@ -33,8 +32,6 @@ export interface AppParts {
   applications?: { owns(path: string): boolean; handle(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> };
   /** The built app, when this server serves it as well. */
   builtApp?: { handle(req: IncomingMessage, res: ServerResponse, path: string): boolean };
-  /** Server-only extra sources, by id (the older Indeed browser route). */
-  extra?: Record<string, Adapter>;
   /** Finds the hiring system behind a typed company name. */
   discover?: AggregateOptions['discover'];
   /** Loads the full description of one posting. */
@@ -142,7 +139,7 @@ export function createApp(parts: AppParts): (req: IncomingMessage, res: ServerRe
     const key = JSON.stringify({ query, settings });
     const hit = cache.get(key);
     if (hit && now() - hit.at < cacheMs) return send(res, 200, hit.body);
-    const result = await aggregate(query, settings, ctx, { runtime: 'server', extra: parts.extra, discover });
+    const result = await aggregate(query, settings, ctx, { runtime: 'server', discover });
     const body = JSON.stringify(result);
     // An answer where every source failed is not worth keeping: the next search should try again.
     if (result.sources.some((s) => s.ok)) cache.set(key, { at: now(), body });
@@ -179,8 +176,6 @@ export function createApp(parts: AppParts): (req: IncomingMessage, res: ServerRe
           sources: {
             googleJobs: googleJobsAdapter(ctx)?.label ?? null,
             usajobs: !!(env.USAJOBS_API_KEY && env.USAJOBS_USER_AGENT),
-            linkedinGuest: !!env.ENABLE_LINKEDIN_GUEST,
-            playwright: !!env.ENABLE_PLAYWRIGHT,
           },
           tiers: fetcher.tiers,
           fetch: fetcher.stats(),

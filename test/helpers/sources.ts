@@ -11,7 +11,6 @@
 import { amazon, ashby, greenhouse, lever, smartrecruiters, smartrecruitersDetail, workday, workdayDetail, type BoardOpts } from '../../src/jobs/adapters/ats';
 import { remoteok, remotive, usajobs } from '../../src/jobs/adapters/feeds';
 import { jsearchOpenWebNinja, jsearchRapidApi, serpapi } from '../../src/jobs/adapters/googleJobs';
-import { linkedinDetail, linkedinGuest } from '../../src/jobs/adapters/linkedin';
 import { companyById, type WorkdayBoard } from '../../src/jobs/catalog';
 import type { AdapterContext, JobPosting, JobQuery } from '../../src/jobs/types';
 
@@ -149,18 +148,6 @@ export const SOURCES: SourcePlan[] = [
     needs: ['SERPAPI_KEY'],
     search: (q, ctx) => serpapi.search(q, ctx),
     listPath: ['jobs_results'],
-  },
-  {
-    name: 'linkedin',
-    sourceId: 'linkedin-guest',
-    needs: ['ENABLE_LINKEDIN_GUEST'],
-    search: (q, ctx) => linkedinGuest.search(q, ctx),
-    detail: (job, ctx) => linkedinDetail(ctx, job.id.split(':')[1]),
-    // Scripts, styles and drawings are not part of the answer. A results page is a list of cards: three are enough.
-    trimPage: (html, url) => {
-      const page = html.replace(/<(script|style|svg|code)[\s\S]*?<\/\1>/gi, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n');
-      return url.includes('/seeMoreJobPostings/') ? page.split(/(?=<li[\s>])/).slice(0, 4).join('') : page;
-    },
   },
 ];
 

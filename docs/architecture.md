@@ -40,7 +40,7 @@ Contents: [The picture](#the-picture) · [Three ways it runs](#three-ways-it-run
 └──────────────────────────────────────────────────────────┬───────────┘
                                                            ▼
                            Google for Jobs API, hiring systems' feeds,
-                           USAJOBS, remote job boards, LinkedIn pages
+                           USAJOBS, remote job boards
 ```
 
 Three things in this picture are unusual and matter for every change:
@@ -86,7 +86,6 @@ laptop".
 | `adapters/ats.ts` | Hiring systems: Greenhouse, Lever, Ashby, SmartRecruiters, Workday, Amazon. |
 | `adapters/feeds.ts` | USAJOBS, Remotive, Remote OK. |
 | `adapters/googleJobs.ts` | Google for Jobs through one of three services: JSearch from its maker (OpenWeb Ninja), JSearch through RapidAPI, or SerpAPI. |
-| `adapters/linkedin.ts`, `adapters/indeed.ts` | LinkedIn's public pages, and the parser for an Indeed results page. |
 | `adapters/common.ts` | What sources share: reading JSON, HTML to text, places, dates, `SourceError`, `BlockedError`. |
 | `aggregate.ts` | `planSearch` picks the sources for a search. `aggregate` runs them side by side, each with a time limit and a status of its own. `mergeJobs` folds the same job from several boards into one. |
 | `boards.ts`, `catalog.ts` | The job boards a user can choose, and the companies and industries with the hiring system each uses. |
@@ -126,7 +125,7 @@ More in [applications.md](applications.md).
 | `src/ui/SearchPage.tsx`, `SettingsPanel.tsx` | Search, results, a posting with "Save to applications", and the settings behind the gear. |
 | `src/ui/ApplicationsPage.tsx` | The list of applications, and one application: what is left for the user, every answer with who wrote it, notes and history. |
 | `src/ui/controls.tsx` | The controls those two share: a field with a list to tick, a section that folds away. Search options are built from these and never as pills ([0018](decisions/0018-search-options-are-fields-and-lists-not-pills.md)). |
-| `src/ui/ResumePage.tsx`, `resumeOutline.ts` | Adding a resume and reviewing what was read against the original. The second file says which fields stand together on a line ([0023](decisions/0023-the-resume-review-is-an-outline-to-tick.md)). |
+| `src/ui/ResumePage.tsx`, `resumeOutline.ts` | Adding a resume and reviewing what was read against the original. The second file says which fields stand together on a line ([0024](decisions/0024-the-resume-review-is-an-outline-to-tick.md)). |
 | `src/ui/SignInPages.tsx`, `AccountPage.tsx`, `AccountForms.tsx` | The account pages. |
 | `src/ui/sanitize.ts` | The barrier between a job site's HTML and the page. |
 | `src/ui/hooks.ts`, `src/lib/storage.ts` | The address after the `#`, and what is kept in the browser. |
@@ -146,7 +145,6 @@ More in [applications.md](applications.md).
 | `accounts/` | Sign-in: `service.ts` (what an account can do), `http.ts` (routes, cookie, origin rules), `crypto.ts` and `keys.ts`, `policy.ts`, `limits.ts`, `index.ts` (settings and startup), `cli.ts` and `admin-commands.ts` (`npm run admin`). More in [accounts.md](accounts.md). |
 | `db/` | The database interface, its lock file, and the tables. |
 | `applications/` | The tracker: `http.ts` (the routes, who is answered, and who a change is from), `store.ts` (one file for each application, replaced in one step, with its earlier versions), `records.ts` (what the routes need from wherever the records are kept), `index.ts` (whether this server keeps applications, and startup). More in [applications.md](applications.md). |
-| `indeed.ts` | The old Indeed browser route. Off by default and not to be extended ([decisions/0007](decisions/0007-no-bot-check-bypass.md)). |
 | `smoke.ts`, `check-catalog.ts`, `record-fixtures.ts` | Tools run by hand against the live sites. |
 
 ### `test/`

@@ -15,8 +15,8 @@ const read = (buffer: ArrayBuffer | undefined) => (buffer ? [...new Uint8Array(b
 
 describe('small settings kept in the browser', () => {
   it('come back as they were saved', () => {
-    saveJson('search-settings:v1', { boards: ['linkedin'], allowScraping: false });
-    expect(loadJson('search-settings:v1', null)).toEqual({ boards: ['linkedin'], allowScraping: false });
+    saveJson('search-settings:v1', { boards: ['linkedin'], companies: [] });
+    expect(loadJson('search-settings:v1', null)).toEqual({ boards: ['linkedin'], companies: [] });
   });
 
   it('fall back to the default when nothing is saved, or when what is saved cannot be read', () => {

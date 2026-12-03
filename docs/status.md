@@ -13,7 +13,7 @@ Contents: [Built](#built) · [Not built](#not-built) · [Next](#next) · [Waitin
 
 | Part | What works | Read |
 | --- | --- | --- |
-| Job search | One search bar over many sources: Google for Jobs (needs a key), employer hiring systems (Greenhouse, Lever, Ashby, SmartRecruiters, Workday, Amazon Jobs), USAJOBS (needs a key), LinkedIn's public pages (off unless switched on), Remote OK and Remotive. Duplicates are merged into one posting. A posting is read inside the app. | [job-sources.md](job-sources.md) |
+| Job search | One search bar over many sources: Google for Jobs (needs a key), employer hiring systems (Greenhouse, Lever, Ashby, SmartRecruiters, Workday, Amazon Jobs), USAJOBS (needs a key), Remote OK and Remotive. LinkedIn's and Indeed's listings come through Google for Jobs only. Duplicates are merged into one posting. A posting is read inside the app. | [job-sources.md](job-sources.md) |
 | Reaching job sources | Every request the server makes goes through one pipeline: cache, plain HTTP, an optional browser, and a place to plug in more. A bot check is reported as blocked. | [fetch-tiers.md](fetch-tiers.md) |
 | Resume | PDF, Word and text files are read in the browser, by rules, into fields that are exact slices of the file. A review screen shows the file beside an outline of what was read, which is confirmed line by line with a tick. Stored in the browser only. | [resume-model.md](resume-model.md) |
 | Accounts | Invite-only sign-in, sessions, recovery codes and admin commands. Off until set up. This is step 0 of the plan. | [accounts.md](accounts.md) |
@@ -59,11 +59,9 @@ the question.
 | --- | --- | --- | --- |
 | 1 | **Get a USAJOBS key, and say what should happen when the free Google for Jobs requests run out.** The JSearch key from OpenWeb Ninja is in `server/.env` on Sloan's computer and works since 2026-11-24. Its free plan stops at 200 requests a month, and a search uses up to 2 ([what a search costs](job-sources.md#what-a-search-costs)). | USAJOBS has never run against the real service. When the 200 are used up, listings from LinkedIn, Indeed, Glassdoor and ZipRecruiter stop arriving until the next month, and every other source carries on. | The USAJOBS key is free. For JSearch, `GOOGLE_JOBS_PAGES=1` halves what a search uses and costs nothing. A paid plan is Sloan's call. |
 | 2 | **Decisions 2 to 7 of the plan** ([the table](applications-plan.md#2-decisions-for-sloan)): who presses Submit, a domain, forgotten passwords and stored logins, whether data may leave the browser, whether AI may suggest wording, hosting a small model. Decision 5 is made in part: applications are kept on a person's own computer ([0020](decisions/0020-applications-are-kept-by-the-server-on-its-own-computer.md)). Open from it: records in an account on a hosted copy, and resume text to the Claude API. | Step 2 needs 2 and 6. Step 4 needs 3 and the rest of 5. Step A needs 5, 6 and 7. Step 0 was built on the recommended answer to 4. | The default written next to each one in the plan |
-| 3 | **Delete the old Indeed route?** `server/src/indeed.ts` loads Indeed in a browser that hides that it is automated. | It goes against rule 2 ([0007](decisions/0007-no-bot-check-bypass.md)). It is off unless `ENABLE_PLAYWRIGHT` is set, and nothing tests it. | Delete it, and the "Direct site access" wording for Indeed with it. Indeed listings still arrive through Google for Jobs. |
-| 4 | **Try accounts on Sloan's computer:** `git pull`, both installs, then `npm run admin -- setup you@example.com` | The account tests pass on Windows in CI, but nobody has used sign-in on a real Windows machine yet. | |
-| 5 | **Record real answers from the job sites** on Sloan's computer: `npm run fixtures:record`, read the diff, commit | Every recording the tests replay was typed by hand ([testing.md](testing.md#recorded-answers-from-job-sources)). Real ones would catch a site that changed. | The Google for Jobs key is in, so this can be done now. It uses 2 of the month's requests. USAJOBS is skipped until it has a key, and can be recorded then. |
-| 6 | **Run the browser tests on Sloan's computer** with Edge: `$env:BROWSER_CHANNEL='msedge'; npm run test:e2e` | They pass in CI on Windows with Playwright's Chromium. Edge is already on a Windows machine and needs no download. | |
-| 7 | **Say so if another device at home should reach the app.** The server now answers Sloan's computer only. Sloan was asked on 2026-11-24 whether it should, and had not answered when the tracker needed it ([0022](decisions/0022-the-server-answers-its-own-computer-unless-told-otherwise.md)). | Before, any device on the same network could run searches, which spend the month's requests. Opening the server again takes one setting, `HOST=0.0.0.0`, and a server that is open keeps no applications. | Leave it closed. |
+| 3 | **Try accounts on Sloan's computer:** `git pull`, both installs, then `npm run admin -- setup you@example.com` | The account tests pass on Windows in CI, but nobody has used sign-in on a real Windows machine yet. | |
+| 4 | **Record real answers from the job sites** on Sloan's computer: `npm run fixtures:record`, read the diff, commit | Every recording the tests replay was typed by hand ([testing.md](testing.md#recorded-answers-from-job-sources)). Real ones would catch a site that changed. | The Google for Jobs key is in, so this can be done now. It uses 2 of the month's requests. USAJOBS is skipped until it has a key, and can be recorded then. |
+| 5 | **Say so if another device at home should reach the app.** The server now answers Sloan's computer only. Sloan was asked on 2026-11-24 whether it should, and had not answered when the tracker needed it ([0022](decisions/0022-the-server-answers-its-own-computer-unless-told-otherwise.md)). | Before, any device on the same network could run searches, which spend the month's requests. Opening the server again takes one setting, `HOST=0.0.0.0`, and a server that is open keeps no applications. | Leave it closed. |
 
 ## Known gaps
 
@@ -75,7 +73,7 @@ asking, with a test first. Take one out of this list in the commit that fixes it
 - The limit on searches believes the `Fly-Client-IP` and `X-Forwarded-For` headers from any caller, so a caller can
   dodge it by making addresses up. The account routes already do this properly with `TRUST_PROXY`
   (`clientAddress` in `server/src/accounts/index.ts`). Search should use the same setting.
-- `GET /api/job` answers 500 for a source that is switched off or unknown, and logs it as a fault. It should be
+- `GET /api/job` answers 500 for a source that has no such route, and logs it as a fault. It should be
   a 400 or a 404 with a reason.
 - Company lookup remembers "not found" for a day, also when the reason was a network failure that has passed. Its
   memory has no size limit.
@@ -117,7 +115,7 @@ asking, with a test first. Take one out of this list in the commit that fixes it
 
 **Tests**
 
-- All thirteen recordings of job sources are hand-typed (row 5 above).
+- All twelve recordings of job sources are hand-typed (row 4 above).
 - [testing.md](testing.md#what-is-not-tested) lists what a green run does not cover.
 
 **Tooling**
@@ -141,13 +139,17 @@ Built and tested with stand-ins, never yet run for real:
   afterwards ([applications.md](applications.md#after-a-restart)). The tracker runs there since 2026-11-26. It
   held every application, unchanged, after the app was stopped and started. The computer itself has not been
   restarted since, and no form has been filled in again from its record.
-- Sign-in on Windows by a person (row 4 above).
+- The app outliving the session that started it, now that it runs with no window on Sloan's computer
+  ([applications.md](applications.md#after-a-restart)). It was started that way on 2026-12-01 and stopped again
+  within minutes, at Sloan's word. The minimized window it replaces did outlive its session, started outside the
+  session's job in the same way.
+- Sign-in on Windows by a person (row 3 above).
 - The resume review with a real resume. Its outline was built and measured on made-up resumes on 2026-12-03
   ([resume-model.md](resume-model.md#review-screen)). A resume never leaves the browser it was added in, so only
   Sloan can look at their own in it.
 - The breached-password lookup against the real service. To check: try to create an account with
   `password1234567`. It should be refused.
-- The fixture recorder against the live job sites (row 5 above).
+- The fixture recorder against the live job sites (row 4 above).
 - Google for Jobs through a RapidAPI key and through SerpAPI, and USAJOBS (row 1 above). JSearch with a key
   from OpenWeb Ninja has run: its first search, on 2026-11-24, brought 20 postings. What JSearch answers when a
   plan's requests run out has still not been seen

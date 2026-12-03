@@ -26,8 +26,8 @@ and what the rule leaves room for.
    ([0001](docs/decisions/0001-applications-use-the-users-own-words.md)). A tracked answer says who wrote it, and
    an assistant's draft is never marked as the user's ([0021](docs/decisions/0021-an-answer-is-marked-with-who-wrote-it.md)).
 2. **No bot-check bypass.** When a site refuses automated traffic, the source is reported as blocked. No disguise,
-   no CAPTCHA solving, no proxies, and no extending the old Indeed route in `server/src/indeed.ts`
-   ([0007](docs/decisions/0007-no-bot-check-bypass.md)).
+   no CAPTCHA solving, no proxies ([0007](docs/decisions/0007-no-bot-check-bypass.md)). LinkedIn's and Indeed's own
+   pages are not read at all ([0023](docs/decisions/0023-linkedin-and-indeed-are-not-read-directly.md)).
 3. **The resume stays in the browser.** It is parsed and stored there and is never sent to the server
    ([0008](docs/decisions/0008-resume-is-read-in-the-browser-by-rules.md)).
 4. **Job site HTML is hostile.** It reaches the page only through `sanitizeHtml`, and the served app runs under

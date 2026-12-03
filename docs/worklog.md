@@ -29,7 +29,7 @@ refine this".
 **Changed:**
 
 - **What was read from a resume is an outline, not a table**
-  ([0023](decisions/0023-the-resume-review-is-an-outline-to-tick.md)). A job is its title and employer on one
+  ([0024](decisions/0024-the-resume-review-is-an-outline-to-tick.md)). A job is its title and employer on one
   line, place and dates on the next, then its bullets. A group of skills is one line, and so are the links. Before,
   every field had a row of its own with a name in front and three buttons behind, under headings like
   "Experience 1". A made-up one-page resume of 51 fields took 3,137 pixels of list on a desktop, which is 4.8
@@ -61,6 +61,77 @@ refine this".
 
 **Left open:** the pictures and the measurements are of a made-up resume. Sloan's own resume has not been through
 the new screen: a resume stays in the browser it was added in, so that is for Sloan to look at.
+
+## 2026-12-01: Direct site access is gone, with the two routes behind it
+
+**Asked for:** Sloan, in three steps. First: "the description of the direct site access needs to be better
+explained". On reading a better one: "If the "Direct site access" function doesn't do anything it shouldn't be
+there. Maybe I misunderstood, but if it really does nothing get rid of it". And once it was said what it would take
+to make it worth having: "Just remove it then".
+
+**Changed:**
+
+- **The settings have three sections, not four.** "Direct site access" and its tick are gone. The line that says
+  what a connected server can reach names Google for Jobs and USAJOBS, and no longer "LinkedIn pages" and "Indeed
+  browser".
+- **The server does not read LinkedIn's or Indeed's own pages**
+  ([0023](decisions/0023-linkedin-and-indeed-are-not-read-directly.md)). Their listings come through Google for
+  Jobs, as most of them did before. Removed: LinkedIn's route (`src/jobs/adapters/linkedin.ts`), the old Indeed
+  route and the reader of its pages (`server/src/indeed.ts`, `src/jobs/adapters/indeed.ts`), their tests and
+  LinkedIn's recording, the server settings `ENABLE_LINKEDIN_GUEST`, `ENABLE_PLAYWRIGHT` and
+  `PLAYWRIGHT_PROXY_URL`, the pace LinkedIn had in the fetch pipeline, and `linkedinGuest` and `playwright` in
+  what `/api/health` says.
+- **What is left over from before is ignored, not refused.** A page that was saved earlier still sends the old
+  switch, and a server that was set up earlier may still have the old settings. A search with both still goes to
+  Google for Jobs only. Three tests hold that, and one holds that the section does not come back.
+- **Rule 2 has no exception left.** No code in the repository hides that it is automated, and `AGENTS.md` says so
+  without naming a file that does.
+
+**Found on the way:**
+
+- **On Sloan's server both routes were off,** so the tick did nothing there, and nothing on the page said so.
+  "When the server supports it" was the only hint.
+- **The old text gave Indeed the words that were true of LinkedIn only:** "public, logged-out pages". LinkedIn's
+  route said what it was and stopped when it was refused. Indeed's made its browser pass for a person's
+  ([0007](decisions/0007-no-bot-check-bypass.md)).
+- **A longer description was written first** and shown to Sloan, and it was what led to the removal. It is in the
+  history, one commit before this entry, and was never the newest state of `main`.
+- **The browser tests ran on Sloan's computer for the first time,** in the Edge that is already there
+  (`BROWSER_CHANNEL=msedge`): 6 of 6 passed.
+- **Two rows of what waited on Sloan are gone** from [status.md](status.md#waiting-on-sloan): the browser tests
+  on Sloan's computer, and whether to delete the old Indeed route. The rows after them moved up. Other devices at
+  home, row 7 until now, is row 5.
+
+**Left open:** nothing new. What should happen when the month's Google for Jobs requests run out was open before,
+and matters more now that LinkedIn has no other way in ([status.md](status.md#waiting-on-sloan), row 1).
+
+## 2026-12-01: The app runs with no window on Sloan's computer
+
+**Asked for:** Sloan: "I'd prefer it if the job app site didn't keep a CLI window open on my desktop."
+
+**Changed:**
+
+- **On Sloan's computer the app has no window any more,** where it had a minimized one. Nothing in the app
+  changed: the two scripts that start and stop it there are not in the repository. The start script gives the app
+  a console without a window and sends what the app prints to a file. The stop script takes the place of closing
+  the window. It ends the one process the start wrote down, with everything that process started, and only after
+  checking that the process is still that one.
+- **[applications.md](applications.md#after-a-restart) says what it takes on Windows,** with Sloan's words, so
+  that the next session does not put the window back.
+- **The running app was switched over** once the session that was filling application forms had paused. The
+  tracker listed the same 12 applications afterwards, and every file under `server/.data/applications` was the
+  same as before, byte for byte. Sloan then had the app stopped for the evening, which the new stop script did.
+
+**Found on the way:**
+
+- **Vite stops when its input ends,** unless `CI` is `true`. A program started with no window is usually given an
+  empty input, and that would have ended the app's page a moment after it started. The app keeps the input of its
+  own console instead, where nothing is ever typed.
+- **The scripts were tried on a stand-in first,** because the app was in use: a copy of `scripts/local.mjs` and
+  two small servers on other ports. Both scripts take the folder and the ports to look at for that reason.
+
+**Left open:** nobody has yet seen the app, started this way, outlive the session that started it
+([status.md](status.md#not-yet-tried-on-a-real-machine)).
 
 ## 2026-11-26: The tracker runs on Sloan's computer, and a test that depended on timing is fixed
 

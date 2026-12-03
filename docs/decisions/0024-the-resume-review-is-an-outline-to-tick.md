@@ -1,4 +1,4 @@
-# 0023. The resume review is an outline to tick, not a row for each field
+# 0024. The resume review is an outline to tick, not a row for each field
 
 - **Status:** Accepted
 - **Date:** 2026-12-03

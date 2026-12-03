@@ -14,13 +14,13 @@ export interface BoardDef {
   blurb: string;
   publishers: string[];
   /** Adapters that can pull this board, in preference order. */
-  routes: ('google-jobs' | 'linkedin-guest' | 'indeed-browser' | 'usajobs' | 'remotive' | 'remoteok')[];
+  routes: ('google-jobs' | 'usajobs' | 'remotive' | 'remoteok')[];
   defaultOn: boolean;
 }
 
 export const BOARDS: BoardDef[] = [
-  { id: 'linkedin', name: 'LinkedIn', blurb: 'Largest professional network and job board', publishers: ['LinkedIn'], routes: ['google-jobs', 'linkedin-guest'], defaultOn: true },
-  { id: 'indeed', name: 'Indeed', blurb: 'Largest general job board by traffic', publishers: ['Indeed'], routes: ['google-jobs', 'indeed-browser'], defaultOn: true },
+  { id: 'linkedin', name: 'LinkedIn', blurb: 'Largest professional network and job board', publishers: ['LinkedIn'], routes: ['google-jobs'], defaultOn: true },
+  { id: 'indeed', name: 'Indeed', blurb: 'Largest general job board by traffic', publishers: ['Indeed'], routes: ['google-jobs'], defaultOn: true },
   { id: 'glassdoor', name: 'Glassdoor', blurb: 'Jobs with salary and company reviews', publishers: ['Glassdoor'], routes: ['google-jobs'], defaultOn: true },
   { id: 'ziprecruiter', name: 'ZipRecruiter', blurb: 'Large general board, strong in SMB hiring', publishers: ['ZipRecruiter'], routes: ['google-jobs'], defaultOn: true },
   { id: 'company-sites', name: 'Company career sites', blurb: 'Postings straight from employer career pages', publishers: ['Careers', 'Career', 'Jobs', 'Workday', 'Greenhouse', 'Lever', 'Ashby', 'SmartRecruiters', 'iCIMS'], routes: ['google-jobs'], defaultOn: true },

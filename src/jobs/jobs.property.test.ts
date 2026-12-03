@@ -7,7 +7,6 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { decodeHtml, guessWorkplace, htmlToText, iso, matchesQuery, normalizePeriod, parsePlace } from './adapters/common';
 import { parseSalaryText, relativeToIso } from './adapters/googleJobs';
-import { parseIndeedPage, readJsonObject } from './adapters/indeed';
 import { dedupeKey, mergeJobs } from './aggregate';
 import { boardsForPublisher, BOARDS } from './boards';
 import { searchCatalog, slugCandidates } from './catalog';
@@ -15,7 +14,7 @@ import type { JobListing, JobPosting } from './types';
 
 // Few companies, titles and places, so that the same job really does turn up more than once.
 const listing: fc.Arbitrary<JobListing> = fc.record({
-  sourceId: fc.constantFrom('google-jobs', 'greenhouse', 'lever', 'linkedin-guest'),
+  sourceId: fc.constantFrom('google-jobs', 'greenhouse', 'lever', 'ashby'),
   via: fc.constantFrom('LinkedIn', 'linkedin', 'Indeed', 'Acme', 'Acme Careers', 'Glassdoor'),
   url: fc.webUrl(),
 });
@@ -96,36 +95,6 @@ describe('merging any lists of postings', () => {
         expect(input).toEqual(before);
         expect(mergeJobs([merged])).toEqual(merged);
       }),
-    );
-  });
-});
-
-describe('cutting a JSON object out of a page', () => {
-  const object = fc.dictionary(fc.string({ maxLength: 8 }), fc.jsonValue({ maxDepth: 3 }), { maxKeys: 6 });
-  const noBrace = fc.string({ maxLength: 30 }).map((s) => s.replace(/\{/g, '('));
-
-  it('returns exactly the object, whatever braces and quotes its strings hold', () => {
-    fc.assert(
-      fc.property(noBrace, object, fc.string({ maxLength: 30 }), (before, value, after) => {
-        const json = JSON.stringify(value);
-        expect(readJsonObject(before + json + after, 0)).toBe(json);
-      }),
-      { numRuns: 300 },
-    );
-  });
-
-  it('never fails on a page that is cut short or is not the page it expected', () => {
-    fc.assert(
-      fc.property(fc.string({ maxLength: 200 }), fc.integer({ min: 0, max: 220 }), (page, from) => {
-        const found = readJsonObject(page, from);
-        if (found !== undefined) {
-          expect(found.startsWith('{') && found.endsWith('}')).toBe(true);
-          expect(page).toContain(found);
-        }
-        // A page without the marker has no postings. It is not an error.
-        expect(parseIndeedPage(page)).toEqual([]);
-      }),
-      { numRuns: 300 },
     );
   });
 });

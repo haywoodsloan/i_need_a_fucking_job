@@ -62,9 +62,6 @@ BROWSER_CHANNEL=msedge
 Checked live on 2026-11-16 with Edge 157 on Windows: a script-rendered page came back rendered in under 3 seconds,
 and a challenge page was reported as blocked in 0.2 seconds without waiting for it.
 
-Note that the Indeed route (`server/src/indeed.ts`, `ENABLE_PLAYWRIGHT`) is older, separate code and does not go
-through this tier.
-
 ## Your own tiers
 
 A tier is an object with a name and one function:

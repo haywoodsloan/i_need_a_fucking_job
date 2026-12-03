@@ -71,8 +71,6 @@ export interface SearchSettings {
   /** Experimental: catalog company ids and free-typed company names. */
   companies: string[];
   industries: string[];
-  /** Show the experimental scraping routes (LinkedIn guest pages, Playwright). */
-  allowScraping: boolean;
 }
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;

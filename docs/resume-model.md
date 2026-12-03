@@ -63,7 +63,7 @@ No AI and no network. `parseResume` is deterministic rules:
 
 ## Review screen
 
-Two panes ([0023](decisions/0023-the-resume-review-is-an-outline-to-tick.md)).
+Two panes ([0024](decisions/0024-the-resume-review-is-an-outline-to-tick.md)).
 
 **Left, the file:** the PDF page with a highlight over each field, or the text that was read from it. Text that
 ended up in no field is underlined. Under it, one line says how much of the text was captured and whether every
